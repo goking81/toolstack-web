@@ -1,0 +1,133 @@
+'use strict';
+// 收藏事件与本机 POST 的结构参考小耳 Save。原 MIT 声明见上一级 LICENSE.xiaoer。
+const inbox = 'ToolStack 土司';
+const receiver = 'http://127.0.0.1:7331';
+const pendingPrefix = 'pending:';
+const wakeup = 'toolstack-retry';
+const keyFormat = /^[a-f0-9]{64}$/;
+const statuses = {
+  stored:['已收录到本机资源库','OK'],
+  queued:['已加入共享采集队列','OK'],
+  duplicate:['该链接已提交过，保留原记录','OK'],
+  blocked:['该域名已被 Blocklist 拦截','!'],
+  rejected:['链接不符合收录要求','!'],
+  waiting:['未连接采集器，收藏已进入待传队列','…'],
+};
+let job = Promise.resolve();
+function serial(work) {
+  const next = job.then(work);
+  job = next.catch(() => {});
+  return next;
+}
+async function report(message, badge) {
+  const status = {message,time:Date.now()};
+  await chrome.storage.local.set({status});
+  await chrome.action.setBadgeText({text:badge});
+  await chrome.action.setTitle({title:'ToolStack 土司 · ' + message});
+}
+function urlFor(raw) {
+  try {
+    const u = new URL(raw);
+    if (!['http:','https:'].includes(u.protocol) || u.username || u.password) return null;
+    u.hash = '';
+    return u.href.length <= 2048 ? u.href : null;
+  } catch { return null; }
+}
+async function folder() {
+  const {folderId} = await chrome.storage.local.get('folderId');
+  if (folderId) {
+    try {
+      const [item] = await chrome.bookmarks.get(folderId);
+      if (item && !item.url && item.title === inbox) return item;
+    } catch { /* 收藏夹被移除后重新定位。 */ }
+  }
+  // 仅在书签栏直属节点寻找目标文件夹，不遍历既有收藏。
+  const [root] = await chrome.bookmarks.getTree();
+  const bars = root.children.filter(item=>item.folderType==='bookmarks-bar' && !item.unmodifiable);
+  const bar = bars.find(item=>item.syncing) ?? bars[0];
+  if (!bar) throw new Error('找不到可用的书签栏。');
+  const existing = bar.children?.find(item=>item.title===inbox && !item.url && !item.unmodifiable);
+  const result = existing ?? await chrome.bookmarks.create({parentId:bar.id,title:inbox});
+  await chrome.storage.local.set({folderId:result.id});
+  return result;
+}
+async function send(path, token, body) {
+  const response = await fetch(receiver + path,{
+    method:'POST', redirect:'error', credentials:'omit',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:JSON.stringify(body), signal:AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error('本机采集器无法接收。');
+  return response.json();
+}
+async function drain() {
+  const stored = await chrome.storage.local.get(null);
+  if (!keyFormat.test(stored.pairingKey ?? '')) return;
+  for (const [key, payload] of Object.entries(stored).filter(([key])=>key.startsWith(pendingPrefix)).slice(0,10)) {
+    try {
+      const result = await send('/hook',stored.pairingKey,payload);
+      if (!Object.hasOwn(statuses,result.status) || result.status==='waiting') throw new Error('状态未知。');
+      await chrome.storage.local.remove(key);
+      await report(...statuses[result.status]);
+    } catch {
+      await report(...statuses.waiting);
+      break;
+    }
+  }
+}
+async function queue(id, item) {
+  const {folderId} = await chrome.storage.local.get('folderId');
+  const url = urlFor(item.url);
+  if (!url || !folderId || item.parentId !== folderId) return;
+  const key=pendingPrefix+id;
+  await chrome.storage.local.set({[key]:{url,title:String(item.title ?? '').slice(0,100)}});
+  await drain();
+}
+async function collect(tab) {
+  if (!(await chrome.storage.local.get('pairingKey')).pairingKey) {
+    await chrome.runtime.openOptionsPage();
+    return;
+  }
+  const url = urlFor(tab?.url);
+  if (!url) return report('此页面不能加入土司收藏夹。','!');
+  const target = await folder();
+  await chrome.bookmarks.create({parentId:target.id,title:String(tab.title || url).slice(0,100),url});
+  // onCreated 是统一的交付入口，快捷键只负责添加书签。
+}
+async function schedule() {
+  if (!await chrome.alarms.get(wakeup)) await chrome.alarms.create(wakeup,{periodInMinutes:1});
+}
+function run(work) {
+  serial(work).catch(()=>report('收藏操作未完成，请打开扩展设置检查。','!').catch(()=>{}));
+}
+chrome.bookmarks.onCreated.addListener((id,item)=>run(()=>queue(id,item)));
+chrome.bookmarks.onMoved.addListener((id, moved)=>run(async()=>{
+  const {folderId} = await chrome.storage.local.get('folderId');
+  if (!folderId || moved.parentId!==folderId || moved.oldParentId===folderId) return;
+  const [item]=await chrome.bookmarks.get(id);
+  if (item) await queue(id,item);
+}));
+chrome.commands.onCommand.addListener((name,tab)=>{ if(name==='collect') run(()=>collect(tab)); });
+chrome.action.onClicked.addListener(tab=>run(()=>collect(tab)));
+chrome.alarms.onAlarm.addListener(alarm=>{ if(alarm.name===wakeup) run(drain); });
+chrome.runtime.onStartup.addListener(()=>run(async()=>{ await schedule(); await drain(); }));
+chrome.runtime.onInstalled.addListener(()=>run(schedule));
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if (sender.url !== chrome.runtime.getURL('options.html')) return;
+  if (!['pair','retry','status'].includes(message?.action)) return;
+  serial(async()=>{
+    if (message.action==='pair') {
+      if (!keyFormat.test(message.key ?? '')) throw new Error('配对文件格式不正确。');
+      await send('/pair',message.key,{});
+      await folder();
+      await chrome.storage.local.set({pairingKey:message.key});
+      await schedule();
+      await report('采集器已连接。','');
+    }
+    if (message.action!=='status') await drain();
+    const stored=await chrome.storage.local.get(null);
+    return {message:stored.status?.message,pending:Object.keys(stored).filter(key=>key.startsWith(pendingPrefix)).length,
+      paired:!!stored.pairingKey};
+  }).then(reply,()=>reply({error:'无法连接本机采集器，请检查采集器已启动且选择了正确的配对文件。'}));
+  return true;
+});

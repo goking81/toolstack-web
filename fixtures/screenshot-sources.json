@@ -1,0 +1,5 @@
+[
+  {"file":"notion.jpg","resource":"Notion","url":"https://www.notion.com/","capturedDate":"2026-11-27","viewport":"1280x720","method":"浏览器真实页面截图，非生成图"},
+  {"file":"vscode.jpg","resource":"Visual Studio Code","url":"https://code.visualstudio.com/","capturedDate":"2026-11-27","viewport":"1280x720","method":"浏览器真实页面截图，非生成图"},
+  {"file":"excalidraw.jpg","resource":"Excalidraw","url":"https://excalidraw.com/","capturedDate":"2026-11-27","viewport":"1280x720","method":"浏览器真实空白画布截图，非生成图"}
+]

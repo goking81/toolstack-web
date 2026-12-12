@@ -1,0 +1,231 @@
+{
+  "browser": "Chromium 158.0.8127.37",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "steps": [
+    {
+      "check": "scenario_start",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "login",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "credential",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "submit",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "resources",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "edit-first",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "drawer",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "change-name",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "mark-private",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "save",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "save-feedback",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "reload-admin",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "persisted-row",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "open-taxonomy",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "taxonomy-form",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "new-taxonomy",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "save-taxonomy",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "persisted-taxonomy",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "open-settings",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "settings-form",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "domain",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "save-domain",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "persisted-domain",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "resource-list-again",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "private-resource",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "select-private",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "trash-selected",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "trash-confirm",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "confirm-trash",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "removed-from-active",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "visit-trash",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "row-in-trash",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "restore",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "restore-confirm",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "confirm-restore",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "removed-from-trash",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "visit-public",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "public-index-loaded",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "search-private",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "private-is-absent",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "return-admin",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "restored-private",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "logout",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "check": "logged-out",
+      "status": "completed",
+      "error": null
+    }
+  ],
+  "pageErrors": 0,
+  "completeness": "complete"
+}

@@ -1,0 +1,59 @@
+{
+  "browser": "Chromium 158.0.8127.37",
+  "steps": [
+    {
+      "check": "scenario_start",
+      "status": "completed"
+    },
+    {
+      "check": "admin-login",
+      "status": "completed"
+    },
+    {
+      "check": "login-fixture",
+      "status": "completed"
+    },
+    {
+      "check": "submit",
+      "status": "completed"
+    },
+    {
+      "check": "management",
+      "status": "completed"
+    },
+    {
+      "check": "search-receipt",
+      "status": "completed"
+    },
+    {
+      "check": "private-draft",
+      "status": "completed"
+    },
+    {
+      "check": "collection-tab",
+      "status": "completed"
+    },
+    {
+      "check": "collection-records",
+      "status": "completed"
+    },
+    {
+      "check": "public-catalog",
+      "status": "completed"
+    },
+    {
+      "check": "public-loaded",
+      "status": "completed"
+    },
+    {
+      "check": "public-search",
+      "status": "completed"
+    },
+    {
+      "check": "excluded-private-draft",
+      "status": "completed"
+    }
+  ],
+  "pageErrors": 0,
+  "completeness": "complete"
+}

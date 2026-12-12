@@ -1,0 +1,464 @@
+{
+  "environment": {
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "cores": 20,
+    "view": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "visibility": "visible",
+    "reads": 1
+  },
+  "performance": {
+    "samples": 80,
+    "matchP95Ms": 1.3000001907348633,
+    "inputPaintProxyP95Ms": 31.09999990463257
+  },
+  "apiReadsDuringChanges": 0,
+  "playback": {
+    "one": 1,
+    "link": "_blank",
+    "more": 48,
+    "sorted": 24,
+    "combo": "208 个资源",
+    "firstName": "GitHub",
+    "layout": {
+      "card": {
+        "bottom": 614.171875,
+        "height": 260.171875,
+        "left": 254,
+        "right": 566.328125,
+        "top": 354,
+        "width": 312.328125,
+        "x": 254,
+        "y": 354
+      },
+      "firstImageLoaded": true,
+      "searchLeft": 254
+    },
+    "hover": {
+      "card": "matrix(1, 0, 0, 1, -2, -2)",
+      "image": "none"
+    },
+    "narrow": {
+      "categories": false,
+      "client": 390,
+      "desc": "normal",
+      "scroll": 390
+    },
+    "phoneCombo": "208 个资源",
+    "phoneCategories": "编程开发 ×\n网站 ×",
+    "narrow320": [
+      320,
+      320
+    ],
+    "focus": {
+      "label": "清空搜索",
+      "outline": "solid"
+    },
+    "loadErrorThenRetried": true
+  },
+  "rawSamples": [
+    {
+      "matchMs": 1.3000001907348633,
+      "paintMs": 28.800000190734863,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 1.0999999046325684,
+      "paintMs": 20.800000190734863,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 23.300000190734863,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 24.90000009536743,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.7999997138977051,
+      "paintMs": 24.699999809265137,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 28.699999809265137,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 22.200000286102295,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 1,
+      "paintMs": 30.09999990463257,
+      "query": ""
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 27.90000009536743,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.8000001907348633,
+      "paintMs": 27.5,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.8000001907348633,
+      "paintMs": 28.700000286102295,
+      "query": "代码"
+    },
+    {
+      "matchMs": 1.3000001907348633,
+      "paintMs": 28.5,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 16.5,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.6000003814697266,
+      "paintMs": 19.200000286102295,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 23.5,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 20,
+      "query": ""
+    },
+    {
+      "matchMs": 1.200000286102295,
+      "paintMs": 30.40000009536743,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 15.300000190734863,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 31,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 18.700000286102295,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.6000003814697266,
+      "paintMs": 17.5,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 29.59999990463257,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 1.9000000953674316,
+      "paintMs": 19.59999990463257,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 21.59999990463257,
+      "query": ""
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 9.099999904632568,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 30.09999990463257,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 29.699999809265137,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 31.300000190734863,
+      "query": "开源"
+    },
+    {
+      "matchMs": 2.1999998092651367,
+      "paintMs": 16.699999809265137,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 16.199999809265137,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 27.59999990463257,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 30.600000381469727,
+      "query": ""
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 29.199999809265137,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 24.09999990463257,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 16.09999990463257,
+      "query": "代码"
+    },
+    {
+      "matchMs": 1.3000001907348633,
+      "paintMs": 27.299999713897705,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.6000003814697266,
+      "paintMs": 30.200000286102295,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 30.59999990463257,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 29.90000009536743,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 22.699999809265137,
+      "query": ""
+    },
+    {
+      "matchMs": 0.4000000953674317,
+      "paintMs": 17.800000190734863,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 30,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 20.800000190734863,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 24.199999809265137,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 26.100000381469727,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 18.700000286102295,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 1.5,
+      "paintMs": 25.200000286102295,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 25.300000190734863,
+      "query": ""
+    },
+    {
+      "matchMs": 1.1000003814697266,
+      "paintMs": 11.100000381469728,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 23.40000009536743,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 17.299999713897705,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 26,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 17.40000009536743,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 30.300000190734863,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 19.299999713897705,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 1.4000000953674316,
+      "paintMs": 17.5,
+      "query": ""
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 32.39999961853027,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 28.5,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.4000000953674317,
+      "paintMs": 25.899999618530273,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 15.600000381469728,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 30.199999809265137,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 25.699999809265137,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 30.09999990463257,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 23.90000009536743,
+      "query": ""
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 8.599999904632568,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.8000001907348633,
+      "paintMs": 16.699999809265137,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 1,
+      "paintMs": 15.5,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.7999997138977051,
+      "paintMs": 28.899999618530273,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 31.09999990463257,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 29.800000190734863,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 30,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.7000002861022949,
+      "paintMs": 27.700000286102295,
+      "query": ""
+    },
+    {
+      "matchMs": 0.39999961853027344,
+      "paintMs": 32.5,
+      "query": "Notion"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 25.299999713897705,
+      "query": "示例 4999"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 28.699999809265137,
+      "query": "代码"
+    },
+    {
+      "matchMs": 0.8000001907348633,
+      "paintMs": 31.09999990463257,
+      "query": "开源"
+    },
+    {
+      "matchMs": 0.9000000953674316,
+      "paintMs": 28.09999990463257,
+      "query": "Figma"
+    },
+    {
+      "matchMs": 0.5,
+      "paintMs": 25.90000009536743,
+      "query": "找不到的工具xyz"
+    },
+    {
+      "matchMs": 0.5999999046325684,
+      "paintMs": 26.59999990463257,
+      "query": "视频 剪辑"
+    },
+    {
+      "matchMs": 0.6999998092651367,
+      "paintMs": 23.199999809265137,
+      "query": ""
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+catalog.sqlite
+catalog.sqlite-*
+
+__pycache__/
+collector.json
+model-config.dpapi
+.env
+.env.*
+!.env.example
+supabase/.temp/

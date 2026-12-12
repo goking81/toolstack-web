@@ -1,0 +1,52 @@
+# ToolStack 土司 · 03.1 公开资源库
+
+需要 Node.js 24。在本目录运行 `node server.cjs`，然后打开 [本机资源库](http://127.0.0.1:8030/)。Windows 也可双击 `start.cmd`。Ctrl+C 停止预览。
+
+首次启动创建目录内的 SQLite 测试库。包含 5000 条公开样本以及私有和回收站样本各一条。测试库文件、种子和原始截图位于静态页面范围之外。可用环境变量 TOOLSTACK_PORT 更换本机端口。
+
+页面初始化只拉取一次公开资源数据。服务端每次读取都限制为公开且未删除的资源，并只选定界面需要的字段。截图请求同样检查资源的当前公开状态。索引加载后搜索、筛选和排序在浏览器内完成。第三排序沿用原型的 GitHub Stars。
+
+默认启动为本机测试模式，使用 SQLite 示例数据。配置共享项目后，访客索引和管理后台都读取同一个 Supabase 项目。正式 Logo 和资源素材按交接清单补齐。
+
+运行 `node --test catalog.test.cjs` 可复验匿名数据、截图权限、公开状态切换、全量搜索和排序。打开页面时加 `?measure=1` 可记录搜索测量，普通浏览不写入这些样本。
+
+## 03.1 验收记录
+
+2026-11-30 在 Windows Chromium 158 实测。桌面 1280 × 720、DPR 1、20 个逻辑处理器、可见标签页，未启用 CPU 降速。
+
+- 5000 条公开资源上执行 80 次输入。匹配 P95 为 1.3 ms，输入到第二个动画帧回调的绘制代理 P95 为 31.1 ms。初始化访问公开资源接口一次，之后更改搜索、筛选和排序时没有再访问该接口。截图按需加载独立于搜索。
+- 浏览器验证搜索命中第 4999 条、24 → 48 张卡片、排序后重置到 24 张、关键词与双维度筛选、外链新标签属性、卡片悬浮、Tab 焦点、资源加载失败后重试。
+- 320px 和 390px 浏览器模拟没有整页横向溢出。390px 分类可折叠，简介可换行。真实手机和系统中文输入法留到联调验收。
+- 通过 HTTP 自动测试直接检查到私有和回收站数据不进入匿名响应，截图返回 404。改变测试记录状态后立即重新请求接口和图片，验证公开、私有、删除和恢复。
+
+[原始测量](evidence/acceptance.json) · [桌面截图](evidence/desktop.jpg) · [手机截图](evidence/mobile.jpg)
+
+## 03.2 管理后台
+
+普通预览可在 [本机 8030 端口](http://127.0.0.1:8030/) 打开。要编辑资源，双击 start-admin.cmd，在终端设置本次预览的管理员口令（至少 12 个字符），打开 [本机管理入口](http://127.0.0.1:8031/admin)，用该口令登录。保留终端窗口，关闭时预览停止。两种预览读取同一个本机 SQLite 文件。
+
+管理员口令不写入仓库或数据库。登录会话最多 8 小时，退出或重启后失效。共享模式另由服务端登记的 Supabase 审核账号授权，账号权限与 Windows 采集设备分开。
+
+- 资源支持添加、编辑、公开和私有、批量分类、回收与恢复。默认新资源为私有，可在设置调整。分类与标签的维护同步应用到已有资源。
+- Blocklist 可增删。共享模式中的域名拦截、失败重试和私有截图可通过后台验证。手动添加资源缺少截图时明确显示占位。
+- 运行 node --test catalog.test.cjs admin.test.cjs 复验匿名授权、跨来源写入拒绝、管理员写入事务、退出和重启后的数据持久化。
+
+2026-11-30 在隔离测试库的 Chromium 158（1280 × 800）实际操作了登录、编辑保存后刷新、私有资源从公开搜索消失、批量回收和恢复、新增分类与 Blocklist、退出。没有观察到页面脚本错误。[浏览器操作记录](evidence/admin-browser.json) · [编辑抽屉截图](evidence/admin-drawer.png)
+
+## 03.3 Windows 采集器的起点
+
+依据小耳自己的作品说明，参考仓库是 [Jane-xiaoer/wtf-was-that-site](https://github.com/Jane-xiaoer/wtf-was-that-site)，仓库标注 [MIT 许可](https://github.com/Jane-xiaoer/wtf-was-that-site/blob/main/LICENSE)。已核对公开 README 中的两条入口：独立 Chromium 扩展监听收藏事件，或者使用 macOS FSEvents 和 launchd。公开源码里的 Playwright 截图与扩展是候选复用点。
+
+Windows 采集经扩展进入本机 Python 接收器，再进入项目的共享去重、截图、简介生成和草稿审核。安装、升级和诊断由 PowerShell 脚本及 toolstack-setup 说明提供。保留小耳项目的 MIT 声明。
+
+### Windows 首段联调已落地
+
+可从 [Windows 采集说明](collector/README.md) 和 [toolstack-setup Skill](collector/skills/toolstack-setup/SKILL.md) 开始。后台现在能显示 Python 接收器写入的采集记录，已验证私有草稿不会进入访客搜索。
+
+### 共享测试库验收
+
+Windows A 已通过 GitHub Stars 单次同步、Qwen 私有草稿、网站审核和撤回验证。第二台 Windows 实机和正式部署尚未验收。详见[共享环境接入与验收](supabase/README.md#托管测试库验收)。
+
+### 共享采集处理器
+
+Windows 可处理单条任务，也可持续处理。截图、简介和分类会一起保存为私有草稿。网站可审核草稿、控制公开权限、重试失败、管理共享分类和 Blocklist。Stars 同步绑定一个 GitHub 账号，和浏览器收藏共用去重规则。见[处理器运行说明](collector/README.md#处理共享队列)和[本机联调方法](supabase/README.md#私有草稿联调)。

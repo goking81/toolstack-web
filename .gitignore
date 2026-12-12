@@ -3,8 +3,10 @@ catalog.sqlite-*
 
 __pycache__/
 collector.json
-model-config.dpapi
+*.dpapi
 .env
 .env.*
 !.env.example
 supabase/.temp/
+.wrangler/
+.dev.vars*

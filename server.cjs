@@ -3,8 +3,9 @@ const {createServer} = require('node:http');
 const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {DatabaseSync} = require('node:sqlite');
-const {data, screenshots, purposes, forms} = require('./fixtures/demo.cjs');
-const {createAdminStore, safeUrl, invalid} = require('./admin-store.cjs');
+const {data, screenshots} = require('./fixtures/demo.cjs');
+const {catalogIndex, safeUrl, invalid} = require('./catalog-common.cjs');
+const {createAdminStore} = require('./admin-store.cjs');
 const {createAdminAuth, readJson} = require('./admin-auth.cjs');
 const {sharedCatalog} = require('./shared-catalog.cjs');
 
@@ -135,19 +136,12 @@ function createCatalogServer(db, {adminPassword, shared, publicOrigin} = {}) {
       if (!read) return methodNotAllowed('GET, HEAD');
       if (path === '/api/resources') {
         res.setHeader('Cache-Control', 'no-store');
-        const resources = shared ? (await shared.catalog()).map(({hasScreenshot, ...r}) => ({
-          ...r, url:safeUrl(r.url), screenshot:hasScreenshot ? '/shared/screenshots/' + r.id : null,
-        })).filter(r => r.url) : catalog.all().map(({id, name, description, url, purpose, form, tags, created, stars, screenshot_key}) => ({
+        if (shared) return json(200, await shared.catalog());
+        const resources = catalog.all().map(({id, name, description, url, purpose, form, tags, created, stars, screenshot_key}) => ({
           id, name, description, url:safeUrl(url), purpose, form, tags:JSON.parse(tags), created, stars,
           screenshot:screenshotFiles.has(screenshot_key) ? `/screenshots/${id}` : null,
         })).filter(r => r.url);
-        const ordered = (field, defaultOrder) => {
-          const found = new Set(resources.map(r => r[field]));
-          return [...defaultOrder.filter(value => found.delete(value)), ...found];
-        };
-        return send(200, JSON.stringify({
-          preview:!shared, resources, purposes:ordered('purpose', purposes), forms:ordered('form', forms),
-        }), 'application/json; charset=UTF-8');
+        return json(200, catalogIndex(resources, true));
       }
       const publicSharedShot = path.match(/^\/shared\/screenshots\/(\d{1,15})$/);
       if (shared && publicSharedShot) {

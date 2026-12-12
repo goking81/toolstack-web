@@ -1,7 +1,6 @@
 (function (root) {
   'use strict';
-  const purposes = ['办公效率', '视觉创作', '编程开发', '知识学习', '声音与视频', '灵感资源'];
-  const forms = ['网站', '开源项目', '桌面应用', '浏览器扩展', 'Skill', 'API / MCP'];
+  const {purposes, forms} = require('../catalog-common.cjs');
   const screenshots = {'https://www.notion.so/':'assets/notion.jpg','https://code.visualstudio.com/':'assets/vscode.jpg','https://excalidraw.com/':'assets/excalidraw.jpg'};
   const seeds = [
     ['Notion', '把笔记、文档与项目整理在同一个工作空间。', 'https://www.notion.so/', 0, 0, '笔记,协作'],
@@ -35,5 +34,5 @@
       return {id:i+1, name:s[0]+(i<24?'':` · 示例 ${i+1}`), description:s[1], url:s[2], purpose:purposes[s[3]], form:forms[s[4]], tags:s[5].split(','), public:i<24 || i%10!==0, stars:(i*137)%10000, created:1795593600000-i*60000, screenshot:''};
     });
   }
-  module.exports = {data, screenshots, purposes, forms};
+  module.exports = {data, screenshots};
 })();

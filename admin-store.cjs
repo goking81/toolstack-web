@@ -1,21 +1,12 @@
 'use strict';
 const {normalize} = require('./public/search.js');
-const {purposes, forms} = require('./fixtures/demo.cjs');
+const {purposes, forms, safeUrl, invalid} = require('./catalog-common.cjs');
 
-function invalid(message, status=422) {
-  throw Object.assign(new Error(message), {status});
-}
 function text(value, max, label) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
     invalid(label + '不能为空，且不能超过 ' + max + ' 个字符。');
   }
   return value.trim();
-}
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
 }
 const dimensions = ['purpose', 'form', 'tag'];
 
@@ -205,4 +196,4 @@ function createAdminStore(db) {
   }
   return {state, mutate, screenshotKey:id => byId.get(id)?.screenshot_key};
 }
-module.exports = {createAdminStore, safeUrl, invalid};
+module.exports = {createAdminStore};

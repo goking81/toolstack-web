@@ -74,6 +74,11 @@ function updateResults(started) {
   const matchMs = performance.now() - begin;
   $('#result-count').textContent=`${results.length.toLocaleString()} 个资源`;
   $('#chips').innerHTML=[['purpose',purpose],['form',form]].filter(([,v])=>v).map(([d,v])=>`<button class="chip" data-dim="${d}" data-value="" aria-label="移除${esc(v)}筛选">${esc(v)} ×</button>`).join('');
+  if (!entries.length) {
+    $('#cards').innerHTML='<div class="empty panel"><h3>还没有公开的工具</h3><p class="muted">第一批工具正在整理中，欢迎稍后再来。</p></div>';
+    $('#more').replaceChildren();
+    return;
+  }
   $('#cards').innerHTML=results.length?results.slice(0,limit).map(r=>`<a class="card" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name)}，新标签打开" title="${esc(r.description)}">${thumb(r)}<h2>${esc(r.name)}</h2><p>${esc(r.description)}</p></a>`).join(''):`<div class="empty"><h3>没有找到匹配的工具</h3><p class="muted">试试更短的关键词，多个词用空格分隔（如：视频 剪辑）；也可清除分类筛选。</p><button data-action="reset-filters">清除全部条件</button></div>`;
   $('#more').innerHTML=`${limit<results.length?'<button data-action="more">加载更多 <span aria-hidden="true">↓</span></button>':''}<p>已显示 ${Math.min(limit,results.length)} / ${results.length.toLocaleString()} 项 · ${limit>=results.length?'已全部显示':'每次加载 24 项'}</p>`;
 

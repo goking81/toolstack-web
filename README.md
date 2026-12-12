@@ -1,5 +1,9 @@
 # ToolStack 土司 · 03.1 公开资源库
 
+[正式资源库](https://toolstack.learnbox.cc/) · [管理后台](https://toolstack.learnbox.cc/admin) · [部署说明](#正式部署)
+
+## 本机预览
+
 需要 Node.js 24。在本目录运行 `node server.cjs`，然后打开 [本机资源库](http://127.0.0.1:8030/)。Windows 也可双击 `start.cmd`。Ctrl+C 停止预览。
 
 首次启动创建目录内的 SQLite 测试库。包含 5000 条公开样本以及私有和回收站样本各一条。测试库文件、种子和原始截图位于静态页面范围之外。可用环境变量 TOOLSTACK_PORT 更换本机端口。
@@ -45,8 +49,23 @@ Windows 采集经扩展进入本机 Python 接收器，再进入项目的共享�
 
 ### 共享测试库验收
 
-Windows A 已通过 GitHub Stars 单次同步、Qwen 私有草稿、网站审核和撤回验证。第二台 Windows 实机和正式部署尚未验收。详见[共享环境接入与验收](supabase/README.md#托管测试库验收)。
+Windows A 已通过 GitHub Stars 单次同步、Qwen 私有草稿、网站审核和撤回验证。第二台 Windows 实机联调按计划暂缓。详见[共享环境接入与验收](supabase/README.md#托管测试库验收)。
 
 ### 共享采集处理器
 
 Windows 可处理单条任务，也可持续处理。截图、简介和分类会一起保存为私有草稿。网站可审核草稿、控制公开权限、重试失败、管理共享分类和 Blocklist。Stars 同步绑定一个 GitHub 账号，和浏览器收藏共用去重规则。见[处理器运行说明](collector/README.md#处理共享队列)和[本机联调方法](supabase/README.md#私有草稿联调)。
+
+## 正式部署
+
+站点使用 Cloudflare Workers 和独立的 Supabase 项目。网页由 [worker.mjs](worker.mjs) 提供，静态目录仅包含 [public](public)。正式站没有本机 SQLite 回退。Windows 采集器离线时，访客和后台仍可访问已入库的内容。
+
+1. 在独立项目按顺序执行 [数据库迁移](supabase/migrations)，沿用[设备与审核账号登记方法](supabase/README.md#接入专用测试项目)。保持两类账号独立，配置完成后确认匿名只能读取公开索引和截图。
+2. 在 [wrangler.jsonc](wrangler.jsonc) 核对 Worker 名、域名和 `TOOLSTACK_PUBLIC_ORIGIN`。自行部署时改用自己的域名并核对所属 Cloudflare 账号。此配置关闭 workers.dev 和预览网址。
+3. 首次发布用 `wrangler deploy --secrets-file <仓库外的私有配置文件>`。JSON 只含 `TOOLSTACK_SUPABASE_URL`、`TOOLSTACK_SUPABASE_PUBLISHABLE_KEY`、`TOOLSTACK_REVIEW_EMAIL` 三项。后续可直接 `wrangler deploy` 使用已有的机密绑定。仅在受信任的发布环境中操作，配置文件不进 Git。
+4. 在 HTTPS 后台用审核账号口令登录。登录会话由 Supabase Auth 签发，仅通过 HttpOnly、Secure、SameSite=Strict 的本站 Cookie 传递。审核权限由数据库再次校验。审核口令、设备口令和模型密钥都无需写入 Worker 配置。
+5. 发布前执行 `node --test worker.test.mjs catalog.test.cjs admin.test.cjs collector/collection.test.cjs`、`python -B -X utf8 -m unittest discover -s collector -p "test_*.py"` 和 `wrangler deploy --dry-run`。发布后用 `wrangler deployments list` 核实版本和流量，实测域名、登录退出、匿名权限、资源与截图的缓存策略。必要时用 `wrangler rollback <已验收的版本 ID>` 恢复站点版本，单独核对数据库兼容性。
+
+### 2026-12-13 上线验收
+
+- 线上 13 个静态文件逐字节比对通过。真实审核登录、临时标签新增与清理、分类、采集记录、退出和过期会话拒绝通过。首发未复制任何本机样本或测试库草稿。
+- Chromium 159.0.8154.6，1366、390、320 像素宽度均无横向溢出。用浏览器拦截资源接口向正式页面提供 5000 条模拟记录，1280 × 720、DPR 1、Windows 和 i5-14500。80 次输入，匹配 P95 为 0.4 ms，输入到第二次动画帧回调 P95 为 29.8 ms。该值是绘制代理，测量不含首屏下载和数据库查询。

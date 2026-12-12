@@ -1,27 +1,15 @@
 'use strict';
 const {randomBytes, scrypt, scryptSync, timingSafeEqual} = require('node:crypto');
 const {promisify} = require('node:util');
-const {invalid} = require('./admin-store.cjs');
+const {invalid, readJson:parseJson} = require('./catalog-common.cjs');
 const derive = promisify(scrypt);
 
 const cookieName = 'toolstack_admin';
 const lifetime = 8 * 60 * 60;
-const maxBody = 128 * 1024;
 
 async function readJson(req) {
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) {
-    invalid('请求必须使用 JSON。', 415);
-  }
-  if (Number(req.headers['content-length']) > maxBody) invalid('请求过大。', 413);
-  let size = 0;
-  const chunks = [];
-  for await (const chunk of req.iterator({destroyOnReturn:false})) {
-    size += chunk.length;
-    if (size > maxBody) { req.resume(); invalid('请求过大。', 413); }
-    chunks.push(chunk);
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { invalid('请求格式无效。', 400); }
+  try { return await parseJson(req.headers, req.iterator({destroyOnReturn:false})); }
+  catch (error) { req.resume(); throw error; }
 }
 
 function createAdminAuth(password) {

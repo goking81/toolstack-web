@@ -1,47 +1,65 @@
 'use strict';
-const {invalid, safeUrl} = require('./admin-store.cjs');
+const {Buffer} = require('node:buffer');
+const {catalogIndex, invalid, safeUrl} = require('./catalog-common.cjs');
 
-function sharedCatalog({url, key, email, password}) {
-  if (![url, key, email, password].some(Boolean)) return null;
+function sharedCatalog({url, key, email, password, reviewerToken}) {
+  const web = reviewerToken !== undefined;
+  if (!web && ![url, key, email, password].some(Boolean)) return null;
   const base = new URL(url);
   if (base.protocol !== 'https:' || base.pathname !== '/' || base.username || base.password ||
-    base.search || base.hash || !key?.startsWith('sb_publishable_') || !email || !password) {
+    base.search || base.hash || !key?.startsWith('sb_publishable_') || !email || (!web && !password)) {
     throw new Error('请使用 HTTPS 项目根地址、publishable key 和审核账号。');
   }
 
-  async function post(path, payload, token) {
+  async function request(path, payload, token) {
     const headers = {apikey:key, 'Content-Type':'application/json', Accept:'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
     let response;
     try {
       response = await fetch(new URL(path, base), {
-        method:'POST', headers, body:JSON.stringify(payload), redirect:'error', signal:AbortSignal.timeout(8000),
+        method:payload === undefined ? 'GET' : 'POST', headers, body:JSON.stringify(payload),
+        // Workers 仅支持 manual 或 follow，拒绝跳转，避免转发口令与授权头。
+        redirect:'manual', signal:AbortSignal.timeout(8000),
       });
     } catch { invalid('暂时无法连接共享资源库。', 502); }
     return response;
   }
+
+  async function signIn(secret) {
+    const response = await request('/auth/v1/token?grant_type=password', {email, password:secret});
+    if (web && [400,401,403,422].includes(response.status)) invalid('管理员口令不正确。', 401);
+    if (web && response.status === 429) invalid('尝试次数过多，请稍后再登录。', 429);
+    if (!response.ok) invalid('共享审核账号无法登录。', 502);
+    const value = await response.json();
+    if (typeof value.access_token !== 'string' || !value.access_token ||
+        !Number.isFinite(value.expires_in) || value.expires_in <= 30) {
+      invalid('共享审核账号返回的登录会话无效。', 502);
+    }
+    return {token:value.access_token, ttl:value.expires_in - 30};
+  }
+
+  // 本机预览可用服务端口令重登，线上每个请求只使用当前浏览器的会话。
   let session, pending;
   async function accessToken() {
+    if (web) {
+      if (!reviewerToken) invalid('请先登录。', 401);
+      return reviewerToken;
+    }
     if (session?.expires > Date.now()) return session.token;
-    pending ??= (async () => {
-      const response = await post('/auth/v1/token?grant_type=password', {email, password});
-      if (!response.ok) invalid('共享审核账号无法登录。', 502);
-      const value = await response.json();
-      if (typeof value.access_token !== 'string' || !Number.isFinite(value.expires_in)) {
-        invalid('共享审核账号返回的登录会话无效。', 502);
-      }
-      session = {token:value.access_token, expires:Date.now() + (value.expires_in - 30) * 1000};
-      return session.token;
-    })().finally(() => { pending = null; });
+    pending ??= signIn(password).then(({token, ttl}) => {
+      session = {token, expires:Date.now() + ttl * 1000};
+      return token;
+    }).finally(() => { pending = null; });
     return pending;
   }
   async function rpc(action, payload, reviewer=true) {
     const path = '/rest/v1/rpc/toolstack_' + action;
     const token = reviewer ? await accessToken() : null;
-    let response = await post(path, payload, token);
+    let response = await request(path, payload, token);
     if (reviewer && response.status === 401) {
+      if (web) invalid('登录已失效。', 401);
       if (session?.token === token) session = null;
-      response = await post(path, payload, await accessToken());
+      response = await request(path, payload, await accessToken());
     }
     if (!response.ok) {
       if (response.status === 403) invalid('共享项目未授予此账号审核权限。', 403);
@@ -57,6 +75,20 @@ function sharedCatalog({url, key, email, password}) {
     return response.json();
   }
   return {
+    signIn,
+    async authenticated() {
+      if (!reviewerToken) return false;
+      // 退出后的 JWT 可能尚未过期，继续向 Auth 核对会话是否有效。
+      const response = await request('/auth/v1/user', undefined, reviewerToken);
+      if ([400,401,403].includes(response.status)) return false;
+      if (!response.ok) invalid('暂时无法核实登录状态。', 502);
+      return (await response.json()).email === email;
+    },
+    async signOut() {
+      if (!reviewerToken) return;
+      const response = await request('/auth/v1/logout?scope=local', {}, reviewerToken);
+      if (!response.ok && ![401,403,404].includes(response.status)) invalid('暂时无法退出，请重试。', 502);
+    },
     state: before => rpc('review_state', {p_before:before}),
     async library() {
       const state = await rpc('library_state', {});
@@ -64,7 +96,12 @@ function sharedCatalog({url, key, email, password}) {
         ...r, screenshot:hasScreenshot ? '/api/admin/shared/screenshots/' + r.id : null,
       }))};
     },
-    catalog: () => rpc('shared_catalog', {}, false),
+    async catalog() {
+      const rows = await rpc('shared_catalog', {}, false);
+      return catalogIndex(rows.map(({hasScreenshot, ...r}) => ({
+        ...r, url:safeUrl(r.url), screenshot:hasScreenshot ? '/shared/screenshots/' + r.id : null,
+      })).filter(r => r.url), false);
+    },
     async screenshot(id, reviewer) {
       const encoded = await rpc('shared_screenshot', {p_job_id:id}, reviewer);
       return encoded ? Buffer.from(encoded, 'base64') : null;

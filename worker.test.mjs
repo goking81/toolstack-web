@@ -79,3 +79,21 @@ test('后台限制来源、大小和登录频率，退出后原会话立即失�
   assert.equal((await call('/api/admin/resources', {cookie})).status, 401);
   assert.equal((await (await call(login, {cookie})).json()).authenticated, false);
 });
+
+test('安装请求不要求 Origin，跨站、畸形、超限和非设备凭据会被拒绝', async t => {
+  const path='/api/setup/activate', body={code:'x'.repeat(48),password:'1'.repeat(64)};
+  const upstream=t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(url.pathname,'/auth/v1/verify');
+    return Response.json({access_token:'test',user:{email}});
+  });
+  const limited={...env, LOGIN_LIMIT:{limit:async()=>({success:false})}};
+  assert.equal((await call(path,{body,bindings:limited})).status,429);
+  assert.equal((await call(path,{body,source:'https://other.example'})).status,403);
+  assert.equal((await call(path,{body:{code:body.code}})).status,400);
+  assert.equal((await call('/api/admin/devices',{body:{operation:'issue',name:'虚拟设备'}})).status,401);
+  assert.equal(upstream.mock.callCount(),0);
+  const r=await worker.fetch(new Request(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+  assert.equal(r.status,403);
+  assert.equal(r.headers.get('Cache-Control'),'no-store');
+  assert.equal(upstream.mock.callCount(),1);
+});

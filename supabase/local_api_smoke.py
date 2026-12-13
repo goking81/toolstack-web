@@ -275,7 +275,8 @@ def run(processor=False, review=False, stars=False, scale=False):
             sql("begin;\n" + drafts.read_text(encoding="utf-8") + "\ncommit;")
         if review:
             for name in ("20261201034522_toolstack_shared_review.sql", "20261201034523_toolstack_stars_sync.sql",
-                         "20261201035255_toolstack_shared_library.sql", "20261212055310_toolstack_scoped_stars_and_settings.sql"):
+                         "20261201035255_toolstack_shared_library.sql", "20261212055310_toolstack_scoped_stars_and_settings.sql",
+                         "20261212180000_toolstack_device_setup.sql"):
                 migration = ROOT / "supabase/migrations" / name
                 sql("begin;\n" + migration.read_text(encoding="utf-8") + "\ncommit;")
         labels = ("a", "b", "unregistered", "reviewer") if review else ("a", "b", "unregistered")
@@ -299,6 +300,13 @@ def run(processor=False, review=False, stars=False, scale=False):
         rest_host = host(rest,3000)
         ready(lambda:health(rest_host+"/"), "PostgREST")
         url,cert = start_gateway(stack,tmp,publishable,auth_host,rest_host)
+        if review:
+            subprocess.run(["node", str(ROOT / "supabase/device_smoke.mjs")], check=True, timeout=300,
+                           env={**os.environ, "SSL_CERT_FILE":str(cert), "NO_PROXY":"127.0.0.1"},
+                           input=json.dumps({"auth":auth_host,"rest":rest_host,"key":publishable,
+                                             "service":jwt(secret,"service_role"),"reviewer":accounts[3][0],
+                                             "password":accounts[3][1],"url":url,
+                                             "install":str(tmp / "安装 测试")}), text=True, encoding="utf-8")
         https = build_opener(NoRedirect(),HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))),ProxyHandler({}))
 
         def start_receiver(account):

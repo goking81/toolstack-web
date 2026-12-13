@@ -50,3 +50,15 @@ dialog{border:3px solid var(--brand);background:#fffbed;box-shadow:8px 8px 0 #24
 /* 管理入口沿用资源库的像素面板。 */
 .admin-entry{margin-left:auto}.admin-login{max-width:460px}.admin-login code{overflow-wrap:anywhere}
 #sidebar[hidden]{display:none}#sidebar[hidden]+main{grid-column:1/-1}
+
+/* 设备名允许连续英文，手机上给授权操作留出空间。 */
+#devices .taxonomy-row span,#disable-device h2{overflow-wrap:anywhere}
+#issue-device .error:empty{display:none}
+.device-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+@media(max-width:720px){
+  .workspace-nav:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 14px}
+  .workspace-nav .aside-label,.workspace-nav .side-divider{display:none}
+  .workspace-nav .side-item{padding:6px 2px;justify-content:center;gap:4px;margin:0;min-height:38px}
+  .workspace-nav [data-action="logout"]{grid-column:1/-1;min-height:32px}
+}
+@media(max-width:370px){.workspace-nav .ico{display:none}}

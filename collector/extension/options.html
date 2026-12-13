@@ -1,10 +1,29 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ToolStack 土司收藏</title><script defer src="options.js"></script></head>
-<body><main>
-<h1>ToolStack 土司收藏</h1>
-<p>先启动本机采集器，再选择安装时生成的 collector.json。配对后可以按 Shift+Alt+Z，或点击工具栏图标收藏当前网页。</p>
-<label>配对文件 <input type="file" id="config" accept=".json,application/json"></label>
-<button id="pair" type="button">连接采集器</button>
-<p id="status" role="status">正在检查连接…</p>
-<button id="retry" type="button">重试待发送收藏</button>
-</main></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToolStack 土司收藏</title>
+  <link rel="stylesheet" href="options.css">
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><img src="toast.svg" width="54" height="54" alt=""><h1>ToolStack 土司收藏</h1></header>
+    <section role="status" aria-live="polite">
+      <strong id="status">正在连接本机采集器…</strong>
+      <span id="pending"></span>
+    </section>
+    <p id="hint">请保持采集器窗口开启。</p>
+    <div class="shortcut"><span id="keys"></span><b id="binding"></b><button type="button" id="shortcuts">设置快捷键</button></div>
+    <p class="note">只处理加入「ToolStack 土司」文件夹的链接。</p>
+    <footer><button id="retry" type="button">重新连接并发送</button><span id="last"></span></footer>
+    <details>
+      <summary>手动配对</summary>
+      <p>仅在自动配对失败或更换采集器时使用。请选本机安装目录中的 collector.json。</p>
+      <input type="file" accept=".json" id="config" aria-label="本机配对文件">
+      <button type="button" id="pair">连接采集器</button>
+    </details>
+  </main>
+</body>
+</html>

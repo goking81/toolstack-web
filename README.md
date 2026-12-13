@@ -1,71 +1,64 @@
-# ToolStack 土司 · 03.1 公开资源库
+[![ToolStack 土司 · 把收藏的网页，变成可搜索的工具库](docs/images/hero.png)](https://toolstack.learnbox.cc/)
 
-[正式资源库](https://toolstack.learnbox.cc/) · [管理后台](https://toolstack.learnbox.cc/admin) · [部署说明](#正式部署)
+<p align="center">
+  <a href="https://toolstack.learnbox.cc/"><b>浏览资源库</b></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip"><b>下载 Windows 安装包</b></a>
+  &nbsp; · &nbsp;
+  <a href="collector/README.md">换机图解</a>
+  &nbsp; · &nbsp;
+  <a href="DEVELOPMENT.md">自己部署</a>
+</p>
 
-## 本机预览
+想找上次收藏的手绘白板，却忘了名字？在 **ToolStack 土司** 里搜「白板」，就能凭网页截图和一句话简介认出 Excalidraw。点击卡片，新标签页直接打开原站。
 
-需要 Node.js 24。在本目录运行 `node server.cjs`，然后打开 [本机资源库](http://127.0.0.1:8030/)。Windows 也可双击 `start.cmd`。Ctrl+C 停止预览。
+![桌面资源库，按用途和形态筛选 Notion、Visual Studio Code 和 Excalidraw](docs/images/library.png)
 
-首次启动创建目录内的 SQLite 测试库。包含 5000 条公开样本以及私有和回收站样本各一条。测试库文件、种子和原始截图位于静态页面范围之外。可用环境变量 TOOLSTACK_PORT 更换本机端口。
+<sub>界面截图取自本地演示和独立浏览器测试。截图中的工具、设备名都用于演示，线上只展示管理员已公开的资源。</sub>
 
-页面初始化只拉取一次公开资源数据。服务端每次读取都限制为公开且未删除的资源，并只选定界面需要的字段。截图请求同样检查资源的当前公开状态。索引加载后搜索、筛选和排序在浏览器内完成。第三排序沿用原型的 GitHub Stars。
+## 从收藏到找回
 
-默认启动为本机测试模式，使用 SQLite 示例数据。配置共享项目后，访客索引和管理后台都读取同一个 Supabase 项目。正式 Logo 和资源素材按交接清单补齐。
+| | 怎么用 |
+| --- | --- |
+| **收藏** | 在 Chrome 或 Edge 点吐司图标，或按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>。还可以同步指定账号最近的公开 GitHub Stars。 |
+| **整理** | 完整模式采集器为网页截图，调用你配置的 Qwen 服务撰写中文简介、推荐分类，先保存为私有草稿。 |
+| **审核** | 管理员检查截图和文字，决定哪些资源公开。重复链接自动合并，失败任务可以单独重试。 |
+| **找回** | 在电脑或手机上搜索名称、简介、分类和标签。一次查全部公开资源，可组合筛选用途与形态，按最近收录、名称或 Stars 排序。 |
 
-运行 `node --test catalog.test.cjs` 可复验匿名数据、截图权限、公开状态切换、全量搜索和排序。打开页面时加 `?measure=1` 可记录搜索测量，普通浏览不写入这些样本。
+<p align="center">
+  <img src="docs/images/extension.png" width="62%" alt="扩展选项显示本机采集器已连接、待发送数量和当前绑定的快捷键">
+  &nbsp;
+  <img src="docs/images/mobile-find.png" width="32%" alt="手机上输入白板，立即找到 Excalidraw">
+</p>
 
-## 03.1 验收记录
+## 换一台 Windows 电脑
 
-2026-11-30 在 Windows Chromium 158 实测。桌面 1280 × 720、DPR 1、20 个逻辑处理器、可见标签页，未启用 CPU 降速。
+**只浏览，打开网站即可。要收藏，安装包已带采集器和浏览器扩展。** 日常使用无需启动 Codex。已有站点的管理员可以给新电脑单独授权，原电脑的密钥和配置留在原机。
 
-- 5000 条公开资源上执行 80 次输入。匹配 P95 为 1.3 ms，输入到第二个动画帧回调的绘制代理 P95 为 31.1 ms。初始化访问公开资源接口一次，之后更改搜索、筛选和排序时没有再访问该接口。截图按需加载独立于搜索。
-- 浏览器验证搜索命中第 4999 条、24 → 48 张卡片、排序后重置到 24 张、关键词与双维度筛选、外链新标签属性、卡片悬浮、Tab 焦点、资源加载失败后重试。
-- 320px 和 390px 浏览器模拟没有整页横向溢出。390px 分类可折叠，简介可换行。真实手机和系统中文输入法留到联调验收。
-- 通过 HTTP 自动测试直接检查到私有和回收站数据不进入匿名响应，截图返回 404。改变测试记录状态后立即重新请求接口和图片，验证公开、私有、删除和恢复。
+1. **下载并全部解压** [ToolStack-Windows.zip](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip)，双击 `Install.cmd`。旧电脑准备停用就选 **1 完整模式**。已有其他电脑持续处理任务，可选 **2 轻量模式**，只提交链接。
+2. **连接设备**。向导提示时，请管理员在[采集设备](https://toolstack.learnbox.cc/admin#devices)填写新电脑的名字，生成一次性授权码。把码粘贴到向导。完整模式还需要在本机填写模型接口和密钥。
+3. **加载扩展**。在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展程序」，选中向导打开的安装目录下的 `extension` 文件夹。扩展会自动配对。保持采集器窗口开启，找一个公开网页试试。
 
-[原始测量](evidence/acceptance.json) · [桌面截图](evidence/desktop.jpg) · [手机截图](evidence/mobile.jpg)
+[![采集设备页，可生成一次性授权码，也能单独停用旧电脑](docs/images/devices.png)](https://toolstack.learnbox.cc/admin#devices)
 
-## 03.2 管理后台
+扩展路径可直接复制到文件夹选择框。请使用安装后的目录。
 
-普通预览可在 [本机 8030 端口](http://127.0.0.1:8030/) 打开。要编辑资源，双击 start-admin.cmd，在终端设置本次预览的管理员口令（至少 12 个字符），打开 [本机管理入口](http://127.0.0.1:8031/admin)，用该口令登录。保留终端窗口，关闭时预览停止。两种预览读取同一个本机 SQLite 文件。
+```text
+%LOCALAPPDATA%\ToolStack\Windows\extension
+```
 
-管理员口令不写入仓库或数据库。登录会话最多 8 小时，退出或重启后失效。共享模式另由服务端登记的 Supabase 审核账号授权，账号权限与 Windows 采集设备分开。
+**重新开机后**，双击安装目录的 `start.cmd`，或在安装时选择登录自启。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
 
-- 资源支持添加、编辑、公开和私有、批量分类、回收与恢复。默认新资源为私有，可在设置调整。分类与标签的维护同步应用到已有资源。
-- Blocklist 可增删。共享模式中的域名拦截、失败重试和私有截图可通过后台验证。手动添加资源缺少截图时明确显示占位。
-- 运行 node --test catalog.test.cjs admin.test.cjs 复验匿名授权、跨来源写入拒绝、管理员写入事务、退出和重启后的数据持久化。
+[查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [用可选的 Codex Skill 协助安装](collector/skills/toolstack-setup/SKILL.md)
 
-2026-11-30 在隔离测试库的 Chromium 158（1280 × 800）实际操作了登录、编辑保存后刷新、私有资源从公开搜索消失、批量回收和恢复、新增分类与 Blocklist、退出。没有观察到页面脚本错误。[浏览器操作记录](evidence/admin-browser.json) · [编辑抽屉截图](evidence/admin-drawer.png)
+## 自己管理的资源库
 
-## 03.3 Windows 采集器的起点
+后台按公开和私有状态管理资源，可以批量分类、维护标签、恢复回收站内容，也能用 Blocklist 拦截不想收录的域名。收藏时会提交网址和标题，生成简介时会将部分网页正文交给配置的模型服务。请勿提交含登录令牌或私人内容的链接。
 
-依据小耳自己的作品说明，参考仓库是 [Jane-xiaoer/wtf-was-that-site](https://github.com/Jane-xiaoer/wtf-was-that-site)，仓库标注 [MIT 许可](https://github.com/Jane-xiaoer/wtf-was-that-site/blob/main/LICENSE)。已核对公开 README 中的两条入口：独立 Chromium 扩展监听收藏事件，或者使用 macOS FSEvents 和 launchd。公开源码里的 Playwright 截图与扩展是候选复用点。
+![管理后台与资源编辑抽屉，核对截图、名称、链接、简介和分类](docs/images/admin-edit.png)
 
-Windows 采集经扩展进入本机 Python 接收器，再进入项目的共享去重、截图、简介生成和草稿审核。安装、升级和诊断由 PowerShell 脚本及 toolstack-setup 说明提供。保留小耳项目的 MIT 声明。
+仅想试用界面，在本仓库根目录使用 Node.js 24 运行 `node server.cjs`，打开[本机预览](http://127.0.0.1:8030/)。内置 5,000 条示例记录，使用本地 SQLite。自建共享站点可参照 [Cloudflare Workers 部署步骤](DEVELOPMENT.md#正式部署) 和 [Supabase 共享队列](supabase/README.md)。
 
-### Windows 首段联调已落地
+---
 
-可从 [Windows 采集说明](collector/README.md) 和 [toolstack-setup Skill](collector/skills/toolstack-setup/SKILL.md) 开始。后台现在能显示 Python 接收器写入的采集记录，已验证私有草稿不会进入访客搜索。
-
-### 共享测试库验收
-
-Windows A 已通过 GitHub Stars 单次同步、Qwen 私有草稿、网站审核和撤回验证。第二台 Windows 实机联调按计划暂缓。详见[共享环境接入与验收](supabase/README.md#托管测试库验收)。
-
-### 共享采集处理器
-
-Windows 可处理单条任务，也可持续处理。截图、简介和分类会一起保存为私有草稿。网站可审核草稿、控制公开权限、重试失败、管理共享分类和 Blocklist。Stars 同步绑定一个 GitHub 账号，和浏览器收藏共用去重规则。见[处理器运行说明](collector/README.md#处理共享队列)和[本机联调方法](supabase/README.md#私有草稿联调)。
-
-## 正式部署
-
-站点使用 Cloudflare Workers 和独立的 Supabase 项目。网页由 [worker.mjs](worker.mjs) 提供，静态目录仅包含 [public](public)。正式站没有本机 SQLite 回退。Windows 采集器离线时，访客和后台仍可访问已入库的内容。
-
-1. 在独立项目按顺序执行 [数据库迁移](supabase/migrations)，沿用[设备与审核账号登记方法](supabase/README.md#接入专用测试项目)。保持两类账号独立，配置完成后确认匿名只能读取公开索引和截图。
-2. 在 [wrangler.jsonc](wrangler.jsonc) 核对 Worker 名、域名和 `TOOLSTACK_PUBLIC_ORIGIN`。自行部署时改用自己的域名并核对所属 Cloudflare 账号。此配置关闭 workers.dev 和预览网址。
-3. 首次发布用 `wrangler deploy --secrets-file <仓库外的私有配置文件>`。JSON 只含 `TOOLSTACK_SUPABASE_URL`、`TOOLSTACK_SUPABASE_PUBLISHABLE_KEY`、`TOOLSTACK_REVIEW_EMAIL` 三项。后续可直接 `wrangler deploy` 使用已有的机密绑定。仅在受信任的发布环境中操作，配置文件不进 Git。
-4. 在 HTTPS 后台用审核账号口令登录。登录会话由 Supabase Auth 签发，仅通过 HttpOnly、Secure、SameSite=Strict 的本站 Cookie 传递。审核权限由数据库再次校验。审核口令、设备口令和模型密钥都无需写入 Worker 配置。
-5. 发布前执行 `node --test worker.test.mjs catalog.test.cjs admin.test.cjs collector/collection.test.cjs`、`python -B -X utf8 -m unittest discover -s collector -p "test_*.py"` 和 `wrangler deploy --dry-run`。发布后用 `wrangler deployments list` 核实版本和流量，实测域名、登录退出、匿名权限、资源与截图的缓存策略。必要时用 `wrangler rollback <已验收的版本 ID>` 恢复站点版本，单独核对数据库兼容性。
-
-### 2026-12-13 上线验收
-
-- 线上 13 个静态文件逐字节比对通过。真实审核登录、临时标签新增与清理、分类、采集记录、退出和过期会话拒绝通过。首发未复制任何本机样本或测试库草稿。
-- Chromium 159.0.8154.6，1366、390、320 像素宽度均无横向溢出。用浏览器拦截资源接口向正式页面提供 5000 条模拟记录，1280 × 720、DPR 1、Windows 和 i5-14500。80 次输入，匹配 P95 为 0.4 ms，输入到第二次动画帧回调 P95 为 29.8 ms。该值是绘制代理，测量不含首屏下载和数据库查询。
+收藏流程参考小耳的 [wtf-was-that-site](https://github.com/Jane-xiaoer/wtf-was-that-site)，保留[原项目 MIT 许可](collector/LICENSE.xiaoer)。界面使用 [Fusion Pixel Font](public/assets/fonts/SOURCE.txt) · [字体许可](public/assets/fonts/OFL.txt) · [示例截图来源](fixtures/screenshot-sources.json)。

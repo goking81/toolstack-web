@@ -11,15 +11,15 @@ function sharedCatalog({url, key, email, password, reviewerToken}) {
     throw new Error('请使用 HTTPS 项目根地址、publishable key 和审核账号。');
   }
 
-  async function request(path, payload, token) {
+  async function request(path, payload, token, method = payload === undefined ? 'GET' : 'POST') {
     const headers = {apikey:key, 'Content-Type':'application/json', Accept:'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
     let response;
     try {
       response = await fetch(new URL(path, base), {
-        method:payload === undefined ? 'GET' : 'POST', headers, body:JSON.stringify(payload),
+        method, headers, body:JSON.stringify(payload),
         // Workers 仅支持 manual 或 follow，拒绝跳转，避免转发口令与授权头。
-        redirect:'manual', signal:AbortSignal.timeout(8000),
+        redirect:'manual', signal:AbortSignal.timeout(path.startsWith('/functions/') ? 30000 : 8000),
       });
     } catch { invalid('暂时无法连接共享资源库。', 502); }
     return response;
@@ -76,6 +76,43 @@ function sharedCatalog({url, key, email, password, reviewerToken}) {
   }
   return {
     signIn,
+    devices: () => rpc('devices', {}),
+    async manageDevice(input) {
+      if (input?.operation === 'disable') {
+        if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.id)) invalid('设备编号无效。');
+        if (!await rpc('disable_collector', {p_id:input.id})) invalid('设备已经停用。', 409);
+        return {ok:true};
+      }
+      const name = typeof input?.name === 'string' ? input.name.trim() : '';
+      if (input?.operation !== 'issue' || !name || name.length > 40 || /[\x00-\x1f]/.test(name)) invalid('请填写设备名称。');
+      const reply = await request('/functions/v1/issue-device', {name}, await accessToken());
+      if (reply.status === 409) invalid('这个名称已被使用，请换一个名称或先停用旧设备。', 409);
+      if (reply.status === 429) invalid('请求过于频繁，请稍后再试。', 429);
+      if (!reply.ok) invalid('未取得授权码，请刷新设备列表后再试。', 502);
+      const {code} = await reply.json();
+      if (!/^[a-zA-Z0-9_-]{40,128}$/.test(code)) invalid('授权码格式有误。', 502);
+      return {code};
+    },
+    async activateDevice(input) {
+      const {code, password} = input ?? {};
+      if (typeof code !== 'string' || !/^[a-zA-Z0-9_-]{40,128}$/.test(code) ||
+          typeof password !== 'string' || !/^[0-9a-f]{64}$/.test(password)) invalid('设备激活信息有误。', 400);
+      const reply = await request('/auth/v1/verify', {type:'email', token_hash:code});
+      if (!reply.ok) invalid('授权码无效、已使用或已过期。', 401);
+      const {access_token:token, user} = await reply.json();
+      // 只有本站签发的采集账号才允许设置设备口令。审核会话不能通过此入口换取。
+      if (!token || !/^win-[0-9a-f-]{36}@toolstack\.example$/.test(user?.email)) invalid('授权码不属于采集设备。', 403);
+      try {
+        const check = await request('/rest/v1/rpc/toolstack_collection_taxonomy', {}, token);
+        if (!check.ok) invalid('该设备未登记或已停用。', 403);
+        const updated = await request('/auth/v1/user', {password}, token, 'PUT');
+        if (!updated.ok) invalid('设备激活失败，请停用此次登记后重新申请。', 502);
+        return {url:base.origin, key, email:user.email};
+      } finally {
+        // 密码已在本机生成，兑换会话不再用于日常登录。
+        await request('/auth/v1/logout?scope=local', {}, token).catch(() => {});
+      }
+    },
     async authenticated() {
       if (!reviewerToken) return false;
       // 退出后的 JWT 可能尚未过期，继续向 Auth 核对会话是否有效。

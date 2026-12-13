@@ -36,6 +36,15 @@ values ('<审核账号的 Auth 用户 UUID>');
 
 采集器只使用 publishable key 和设备 Auth 会话。浏览器扩展只持本机接收器的配对密钥。
 
+## 设备授权服务
+
+正式站的设备管理需要 Worker 和 Supabase，保留上面的本机预览方式。运行最后一项[设备管理迁移](migrations/20261212180000_toolstack_device_setup.sql)前，先核对已有活跃设备没有重名。沿用独立的审核账号，浏览器端只用该站点的登录会话。
+
+1. 在对应项目部署 [issue-device](functions/issue-device/index.ts)。检查服务端自动提供的 `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEYS` 与 `SUPABASE_SECRET_KEYS`，后两项使用默认命名键。不要把服务端密钥加进 Worker、安装包、浏览器或 Git。
+2. 函数自行调用 Auth 验证 Bearer 会话，并用调用者身份执行受 RLS 限制的设备列表 RPC。确认保留两层检查后，在仓库根目录执行 `supabase functions deploy issue-device --project-ref <项目引用> --no-verify-jwt`。这样可使用项目当前的签名算法。仅审核员能签发新码。
+3. 根据 [Worker 部署步骤](../DEVELOPMENT.md#正式部署)发布站点。管理后台的「采集设备」使用 `/api/admin/devices`。安装向导在本机随机生成设备口令，通过 HTTPS 的 `/api/setup/activate` 兑换一次性授权码，验证设备身份并退出兑换会话。授权码遵循项目的 [Auth 邮件一次性令牌有效期](https://supabase.com/docs/guides/auth/auth-email-passwordless)。停用会撤销采集权限并保留历史。
+4. 用 `python -B -X utf8 supabase/local_api_smoke.py --review` 在隔离服务中验证。Windows 环境可在该命令前设置 `$env:TOOLSTACK_TEST_INSTALLER='Lite'` 或 `'Full'`，可选设置 `$env:TOOLSTACK_TEST_PACKAGE` 为解压后的 `collector` 目录。需要空闲的 7331 端口。测试使用临时数据库、真实 Auth、PostgREST 和临时证书，站点请求经测试桥接到 Worker，完整模式使用模拟模型列表。结束后清除这两个测试进程变量。
+
 ## 本地验收命令
 
 - `node --test supabase/collection.postgres.test.cjs` 在无网络、无宿主机端口映射的临时 postgres:15-alpine 容器中，实际验证并发、接手和权限。Auth 身份用测试 JWT 声明模拟。

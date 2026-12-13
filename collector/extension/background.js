@@ -60,9 +60,25 @@ async function send(path, token, body) {
   if (!response.ok) throw new Error('本机采集器无法接收。');
   return response.json();
 }
+async function pair(key) {
+  if (!keyFormat.test(key ?? '') || (await send('/pair',key,{})).ok !== true) throw new Error('配对失败。');
+  await folder();
+  await chrome.storage.local.set({pairingKey:key});
+  await report('采集器已连接。','');
+}
+async function autoPair() {
+  if ((await chrome.storage.local.get('pairingKey')).pairingKey) return true;
+  // 只读取本机安装目录内的配对文件，已手动连接的设备保持原样。
+  try {
+    const res = await fetch(chrome.runtime.getURL('collector.json'),{cache:'no-store'});
+    if (!res.ok) return false;
+    await pair((await res.json()).pairingKey);
+    return true;
+  } catch { return false; }
+}
 async function drain() {
+  if (!await autoPair()) return;
   const stored = await chrome.storage.local.get(null);
-  if (!keyFormat.test(stored.pairingKey ?? '')) return;
   for (const [key, payload] of Object.entries(stored).filter(([key])=>key.startsWith(pendingPrefix)).slice(0,10)) {
     try {
       const result = await send('/hook',stored.pairingKey,payload);
@@ -84,7 +100,7 @@ async function queue(id, item) {
   await drain();
 }
 async function collect(tab) {
-  if (!(await chrome.storage.local.get('pairingKey')).pairingKey) {
+  if (!await autoPair()) {
     await chrome.runtime.openOptionsPage();
     return;
   }
@@ -110,23 +126,30 @@ chrome.bookmarks.onMoved.addListener((id, moved)=>run(async()=>{
 chrome.commands.onCommand.addListener((name,tab)=>{ if(name==='collect') run(()=>collect(tab)); });
 chrome.action.onClicked.addListener(tab=>run(()=>collect(tab)));
 chrome.alarms.onAlarm.addListener(alarm=>{ if(alarm.name===wakeup) run(drain); });
-chrome.runtime.onStartup.addListener(()=>run(async()=>{ await schedule(); await drain(); }));
-chrome.runtime.onInstalled.addListener(()=>run(schedule));
+function connect(info) {
+  run(async()=>{
+    await schedule();
+    await drain();
+    if (info?.reason==='install') await chrome.runtime.openOptionsPage();
+  });
+}
+chrome.runtime.onStartup.addListener(connect);
+chrome.runtime.onInstalled.addListener(connect);
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if (sender.url !== chrome.runtime.getURL('options.html')) return;
   if (!['pair','retry','status'].includes(message?.action)) return;
   serial(async()=>{
-    if (message.action==='pair') {
-      if (!keyFormat.test(message.key ?? '')) throw new Error('配对文件格式不正确。');
-      await send('/pair',message.key,{});
-      await folder();
-      await chrome.storage.local.set({pairingKey:message.key});
-      await schedule();
-      await report('采集器已连接。','');
-    }
+    if (message.action==='pair') await pair(message.key);
+    await schedule();
     if (message.action!=='status') await drain();
+    else await autoPair();
     const stored=await chrome.storage.local.get(null);
-    return {message:stored.status?.message,pending:Object.keys(stored).filter(key=>key.startsWith(pendingPrefix)).length,
+    let connected=false;
+    if (stored.pairingKey) {
+      try { connected=(await send('/pair',stored.pairingKey,{})).ok===true; }
+      catch { /* 已配对时离线也保留待传数量。 */ }
+    }
+    return {connected,message:stored.status?.message,pending:Object.keys(stored).filter(key=>key.startsWith(pendingPrefix)).length,
       paired:!!stored.pairingKey};
   }).then(reply,()=>reply({error:'无法连接本机采集器，请检查采集器已启动且选择了正确的配对文件。'}));
   return true;

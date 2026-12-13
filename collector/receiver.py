@@ -11,8 +11,9 @@ import re
 import secrets
 import sqlite3
 import time
+import threading
 from urllib.parse import urlsplit, urlunsplit
-from urllib.request import urlopen
+from http.client import HTTPConnection
 
 from shared_queue import QueueUnavailable, SharedQueue
 
@@ -242,10 +243,23 @@ def make_server(config, port=PORT, shared_queue=None):
     return ThreadingHTTPServer((ADDRESS, port), Receiver)
 
 
+def check_receiver(config, port=PORT):
+    # 用当前安装的配对密钥核实两个浏览器来源，不能只检查端口是否监听。
+    chrome = extension_origin()
+    for origin in (chrome, chrome.removeprefix("chrome-")):
+        with closing(HTTPConnection(ADDRESS, port, timeout=4)) as conn:
+            conn.request("POST", "/pair", b"{}", {"Origin":origin, "Content-Type":"application/json",
+                                                 "Authorization":"Bearer " + config["pairingKey"]})
+            response = conn.getresponse()
+            if response.status != 200 or json.loads(response.read(1024)).get("ok") is not True:
+                raise ValueError("本机配对不匹配")
+
+
 def main():
     parser = argparse.ArgumentParser(description="ToolStack Windows 本机采集")
-    parser.add_argument("action", choices=("setup", "serve", "check"))
+    parser.add_argument("action", choices=("setup", "serve", "check", "verify"))
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--process", action="store_true", help="收件时同时处理共享任务")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--db", type=Path)
     mode.add_argument("--shared", action="store_true")
@@ -261,18 +275,32 @@ def main():
             if args.action == "serve":
                 with make_server(config) as server:
                     print(f"ToolStack 本机采集器已启动：http://{ADDRESS}:{PORT}/health", flush=True)
-                    server.serve_forever()
+                    if not args.process:
+                        server.serve_forever()
+                    elif config.get("mode") == "shared":
+                        from processor import main as process
+                        threading.Thread(target=server.serve_forever, daemon=True).start()
+                        try:
+                            raise SystemExit(process(["--watch"]))
+                        finally:
+                            server.shutdown()
+                    else:
+                        raise ValueError("本机模式不支持共享处理")
             else:
                 if config.get("mode") == "shared":
-                    SharedQueue.from_environment()
+                    choices = SharedQueue.from_environment().rpc("toolstack_collection_taxonomy", {})
+                    if not isinstance(choices, dict) or not choices.get("purposes") or not choices.get("forms"):
+                        raise QueueUnavailable("共享分类不可用")
                 else:
                     check_database(config["database"])
-                with urlopen(f"http://{ADDRESS}:{PORT}/health", timeout=2) as response:
-                    if json.load(response).get("service") != "toolstack-collector":
-                        raise ValueError("端口由其他程序使用。")
-                print("配置和本机接收器均可用。")
+                if args.action == "check":
+                    check_receiver(config)
+                    print("本机接收器和配对检查通过。")
+                print("资源库连接检查通过。")
     except KeyboardInterrupt:
         pass
+    except QueueUnavailable:
+        raise SystemExit("无法读取共享分类，请检查网络及后台设备状态。")
     except (ValueError, OSError, sqlite3.Error) as error:
         print(f"本机采集器操作失败（{type(error).__name__}）。请检查数据库、配对文件或 7331 端口。")
         raise SystemExit(1)

@@ -142,11 +142,11 @@ def process_one(queue, capture, analyze, load_taxonomy=None):
         raise
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--watch", action="store_true", help="持续处理共享队列，按间隔检查 GitHub Stars。")
     parser.add_argument("--stars-only", action="store_true", help="只检查 GitHub Stars，同步成功后退出。")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.watch and args.stars_only:
         parser.error("--watch 和 --stars-only 只能选一个。")
     try:

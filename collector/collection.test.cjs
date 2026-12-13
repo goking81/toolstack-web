@@ -23,7 +23,7 @@ function chromeHarness() {
   const chrome = {
     action:{setBadgeText:async()=>{},setTitle:async()=>{},onClicked:event()},
     commands:{onCommand:event()},
-    runtime:{onInstalled:event(),onStartup:event(),onMessage:event(),openOptionsPage:async()=>{},
+    runtime:{onInstalled:event(),onStartup:event(),onMessage:event(),openOptionsPage:async()=>{state.opened=(state.opened ?? 0)+1;},
       getURL:path=>'chrome-extension://mock/'+path},
     storage:{local:{
       get:async key=>key===null?{...state}:{[key]:state[key]},
@@ -104,7 +104,12 @@ test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:
 
   let online=true;
   const {chrome,state,nodes}=chromeHarness();
+  let fileReads=0;
   const hostFetch=(url,options)=>{
+    if (url===chrome.runtime.getURL('collector.json')) {
+      fileReads++;
+      return Response.json({pairingKey});
+    }
     const endpoint=new URL(url);
     assert.equal(endpoint.origin,'http://127.0.0.1:7331');
     if (!online) throw new Error('采集器已停止');
@@ -118,6 +123,22 @@ test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:
   function message(action,key){
     return new Promise(resolve=>chrome.runtime.onMessage.fire({action,key},{url:chrome.runtime.getURL('options.html')},resolve));
   }
+  online=false;
+  chrome.runtime.onInstalled.fire({reason:'install'});
+  await settle();
+  assert.equal(state.opened,1);
+  assert.equal(state.pairingKey,undefined);
+  online=true;
+  chrome.runtime.onStartup.fire();
+  await settle();
+  assert.equal(state.pairingKey,pairingKey);
+  chrome.runtime.onInstalled.fire({reason:'update'});
+  await settle();
+  assert.equal(state.opened,1);
+  assert.equal((await message('status')).connected,true);
+  assert.equal(fileReads,2);
+  assert.ok((await message('pair','a'.repeat(64))).error);
+  assert.equal(state.pairingKey,pairingKey);
   assert.equal((await message('pair',pairingKey)).paired,true);
   assert.equal(nodes.get(state.folderId).title,'ToolStack 土司');
   const collect=(url,title)=>chrome.commands.onCommand.fire('collect',{url,title});
@@ -135,6 +156,8 @@ test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:
   collect('https://queued.test/', '等待重发');
   await settle();
   assert.equal((await message('status')).pending,1);
+  assert.equal((await message('status')).connected,false);
+  assert.equal(fileReads,2);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resources WHERE url='https://queued.test/'").get().n,0);
   online=true;
   chrome.alarms.onAlarm.fire({name:'toolstack-retry'});

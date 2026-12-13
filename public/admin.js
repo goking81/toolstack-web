@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const routes = {resources:'资源管理', collection:'采集记录', trash:'回收站', taxonomy:'分类与标签', settings:'系统设置'};
+const routes = {resources:'资源管理', collection:'采集记录', trash:'回收站', taxonomy:'分类与标签', settings:'系统设置',devices:'采集设备'};
 const kinds = {purpose:'用途', form:'形态', tag:'标签'};
 let state, route, query='', sort='latest', purpose='', form='', visibility='all', page=0, busy=false, toastTimer;
 let entries = [];
@@ -53,8 +53,9 @@ async function start() {
   }
 }
 function navigate() {
+  if ($('#device-code')) $('#confirm').close();
   const name = location.hash.slice(1);
-  route = Object.hasOwn(routes, name) ? name : 'resources';
+  route = Object.hasOwn(routes, name) && (name !== 'devices' || state?.deviceSetup) ? name : 'resources';
   query=purpose=form=''; sort='latest'; visibility='all'; page=0; selected.clear();
   sharedBefore=null;
   sharedState=null;
@@ -67,12 +68,13 @@ function navigate() {
 function render() {
   $('#sidebar').hidden=false;
   $('#sidebar').innerHTML = `<div class="aside-label">管理工作区</div>
-    ${Object.entries(routes).map(([key,label],i) => `<a class="side-item ${route===key?'active':''}" href="#${key}" ${route===key?'aria-current="page"':''}><span class="ico" aria-hidden="true">${['▦','↓','↻','▤','⚙'][i]}</span>${label}</a>`).join('')}
+    ${Object.entries(routes).filter(([key])=>key!=='devices'||state.deviceSetup).map(([key,label],i) => `<a class="side-item ${route===key?'active':''}" href="#${key}" ${route===key?'aria-current="page"':''}><span class="ico" aria-hidden="true">${['▦','↓','↻','▤','⚙','▣'][i]}</span>${label}</a>`).join('')}
     <div class="side-divider"></div><button class="side-item" data-action="logout">退出登录</button>`;
   document.title = routes[route] + ' · ToolStack 土司';
   if (route === 'resources' || route === 'trash') renderResources();
   else if (route === 'collection') renderCollection();
   else if (route === 'taxonomy') renderTaxonomy();
+  else if (route === 'devices') renderDevices();
   else renderSettings();
 }
 function options(kind, current='', empty='') {
@@ -229,6 +231,71 @@ function editTaxon(id, operation) {
     ${rename?`<label class="field">名称<input name="name" value="${esc(item.name)}" maxlength="24" required autofocus></label>`:`<p>删除「${esc(item.name)}」？</p>`}
     <p class="error" role="alert"></p><div class="drawer-footer"><button type="button" data-action="close">取消</button><button class="primary">确认</button></div></form>`);
 }
+function renderDevices() {
+  $('#main').innerHTML = `<div class="eyebrow">WORKSPACE / DEVICES</div><h1>采集设备</h1>
+    <p class="muted">每台电脑单独授权。更换电脑时，可在这里停用旧设备。</p>
+    <div class="two-col">
+      <section class="panel"><h2>连接新电脑</h2>
+        <p>在新电脑上解压安装包，双击 Install.cmd。等向导提示输入授权码时，在这里生成。</p>
+        <form id="issue-device">
+          <label class="field">设备名称<input name="name" maxlength="40" required autocomplete="off" placeholder="例如 家里的笔记本"></label>
+          <p class="error" role="alert"></p>
+          <div class="device-actions"><button class="primary">生成一次性授权码</button>
+            <a class="inline-link" href="https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip" rel="noreferrer">下载 Windows 安装包 ↓</a></div>
+        </form>
+      </section>
+      <section class="panel"><h2>已授权设备</h2>
+        <div id="devices" aria-live="polite">正在读取设备…</div>
+        <p class="muted">停用后，该设备不能再提交或领取任务。已收藏的资源会保留。</p>
+      </section>
+    </div>`;
+  void loadDevices();
+}
+async function loadDevices() {
+  const slot = $('#devices');
+  if (!slot) return;
+  try {
+    const devices = await request('devices');
+    slot.innerHTML = devices.map(d => `<div class="taxonomy-row"><span>${esc(d.name)}</span>
+      <button class="danger" data-disable="${esc(d.id)}" aria-label="停用 ${esc(d.name)}">停用</button></div>`).join('') || '<p>还没有授权设备。</p>';
+  } catch (error) {
+    if (!slot.isConnected) return;
+    if (error.status === 401) return loginView(true);
+    slot.innerHTML = '<p role="alert">读取设备失败。</p><button data-action="reload-devices">重试</button>';
+  }
+}
+async function manageDevice(form, fields) {
+  busy=true;
+  const issue = form.id==='issue-device';
+  form.querySelector('.error').textContent='';
+  const button = form.querySelector('button.primary');
+  button.disabled=true;
+  try {
+    const result=await request('devices',issue ? {operation:'issue',name:fields.get('name')} :
+      {operation:'disable',id:form.dataset.id});
+    if (!form.isConnected || route!=='devices') return;
+    if (issue) {
+      form.reset();
+      showDialog('#confirm', `<h2 id="confirm-title">连接新电脑</h2>
+        <p>把授权码粘贴到安装向导。仅用一次，关闭后不再显示。若已过期，请停用这条登记再重新生成。</p>
+        <label class="field">一次性授权码<input id="device-code" value="${esc(result.code)}" readonly autocomplete="off"></label>
+        <div class="drawer-footer"><button data-action="close">关闭</button><button class="primary" data-action="copy-code">复制授权码</button></div>`);
+      const field=$('#device-code');
+      $('#confirm').addEventListener('close',()=>field.remove(),{once:true});
+    } else {
+      form.closest('dialog')?.close();
+      notice('设备已停用。');
+    }
+    void loadDevices();
+  } catch (error) {
+    if (error.status===401) {
+      form.closest('dialog')?.close();
+      return loginView(true);
+    }
+    form.querySelector('.error').textContent=error.message;
+    void loadDevices();
+  } finally { busy=false; button.disabled=false; }
+}
 function renderSettings() {
   const prefix=state.shared?'共享':'';
   $('#main').innerHTML = `<h1>系统设置</h1><div class="two-col">
@@ -299,6 +366,7 @@ document.addEventListener('submit', async event => {
   const form=event.target;
   if (busy) return;
   const fields=new FormData(form);
+  if (form.id==='issue-device' || form.id==='disable-device') return manageDevice(form,fields);
   if (form.id==='login') {
     busy=true;
     const button=form.querySelector('button');
@@ -343,6 +411,22 @@ document.addEventListener('click', async event => {
     return;
   }
   if (!state) return;
+  if (d.action==='copy-code') {
+    const field=$('#device-code');
+    field.select();
+    try { await navigator.clipboard.writeText(field.value); b.textContent='已复制'; }
+    catch { b.textContent='请按 Ctrl+C 复制'; }
+    return;
+  }
+  if (d.action==='reload-devices') return loadDevices();
+  if (d.disable) {
+    showDialog('#confirm', `<form id="disable-device" data-id="${esc(d.disable)}">
+      <h2 id="confirm-title">停用「${esc(b.previousElementSibling.textContent)}」？</h2>
+      <p>该电脑将失去采集权限。再次使用时需要重新授权。</p>
+      <p class="error" role="alert"></p><div class="drawer-footer"><button type="button" data-action="close">取消</button>
+      <button class="primary">确认停用</button></div></form>`);
+    return;
+  }
   if (d.action==='new') editResource();
   else if (d.action==='refresh-shared') await loadShared(sharedBefore);
   else if (d.action==='latest-shared') await loadShared();

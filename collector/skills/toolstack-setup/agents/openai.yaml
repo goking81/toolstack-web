@@ -1,0 +1,4 @@
+interface:
+  display_name: "ToolStack 土司安装助手"
+  short_description: "安装和升级 Windows 采集器，连接浏览器扩展并检查收藏状态"
+  default_prompt: "请用 $toolstack-setup 帮我在这台 Windows 电脑上配置土司收藏，并检查浏览器和共享队列的连接。"

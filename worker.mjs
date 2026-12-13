@@ -20,14 +20,24 @@ async function route(req, env) {
 
   const read = req.method === 'GET' || req.method === 'HEAD';
   const admin = path.startsWith('/api/admin/');
-  if (!read && (!admin || req.method !== 'POST')) {
+  const activation = path === '/api/setup/activate';
+  if (!read && ((!admin && !activation) || req.method !== 'POST')) {
     return new Response('Method Not Allowed', {status:405, headers:{Allow:admin ? 'GET, HEAD, POST' : 'GET, HEAD'}});
   }
-  if (!read && req.headers.get('Origin') !== origin) invalid('请求来源无效。', 403);
+  if (!read && (admin || req.headers.has('Origin')) && req.headers.get('Origin') !== origin) invalid('请求来源无效。', 403);
   const connect = reviewerToken => sharedCatalog({
     url:env.TOOLSTACK_SUPABASE_URL, key:env.TOOLSTACK_SUPABASE_PUBLISHABLE_KEY,
     email:env.TOOLSTACK_REVIEW_EMAIL, reviewerToken,
   });
+  const body = () => readJson(Object.fromEntries(req.headers), req.body);
+  const rateLimit = async action => {
+    const key = action + ':' + (req.headers.get('CF-Connecting-IP') || 'local');
+    if (!(await env.LOGIN_LIMIT.limit({key})).success) invalid('尝试次数过多，请稍后再试。', 429);
+  };
+  if (activation && !read) {
+    await rateLimit('activate');
+    return Response.json(await connect(null).activateDevice(await body()));
+  }
   const shot = path.match(/^\/(?:api\/admin\/)?shared\/screenshots\/(\d{1,15})$/);
   if (!admin && !shot) {
     if (path === '/api/resources') return Response.json(await connect(null).catalog());
@@ -41,11 +51,9 @@ async function route(req, env) {
   const token = admin && req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-toolstack=([\w-]+\.[\w-]+\.[\w-]+)(?:;|$)/)?.[1];
   const db = connect(token || null);
   if (admin) {
-    const body = () => readJson(Object.fromEntries(req.headers), req.body);
     if (path === '/api/admin/session') {
       if (read) return Response.json({configured:true, authenticated:await db.authenticated()});
-      const key = req.headers.get('CF-Connecting-IP') || 'local';
-      if (!(await env.LOGIN_LIMIT.limit({key})).success) invalid('尝试次数过多，请稍后再登录。', 429);
+      await rateLimit('login');
       const password = (await body())?.password;
       if (typeof password !== 'string' || !password || password.length > 128) invalid('管理员口令不正确。', 401);
       const session = await db.signIn(password);
@@ -58,7 +66,12 @@ async function route(req, env) {
       return Response.json({ok:true}, {headers:{'Set-Cookie':cookie('', 0)}});
     }
     if (!valid) invalid('请先登录。', 401);
-    if (path === '/api/admin/resources' && read) return Response.json(await db.library());
+    if (path === '/api/admin/resources' && read) return Response.json({...await db.library(),deviceSetup:true});
+    if (path === '/api/admin/devices') {
+      if (read) return Response.json(await db.devices());
+      await rateLimit('devices');
+      return Response.json(await db.manageDevice(await body()));
+    }
     if (path === '/api/admin/shared' && read) {
       const before = url.searchParams.get('before');
       if (before !== null && (!/^\d{1,15}$/.test(before) || Number(before) < 1)) invalid('分页位置无效。');

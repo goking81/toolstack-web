@@ -49,7 +49,7 @@
 
 **重新开机后**，双击安装目录的 `start.cmd`，或在安装时选择登录自启。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
 
-[查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [用可选的 Codex Skill 协助安装](collector/skills/toolstack-setup/SKILL.md)
+[查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [让 Codex 帮忙安装](collector/README.md#用-codex-帮忙安装可选)
 
 ## 自己管理的资源库
 

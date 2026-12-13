@@ -19,14 +19,14 @@ description: 在 Windows 安装、更新、迁移和诊断 ToolStack 土司收�
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$release = Invoke-RestMethod 'https://api.github.com/repos/goking81/toolstack-web/releases/latest'
-$asset = $release.assets | Where-Object name -eq 'ToolStack-Windows.zip'
-if (!$asset -or $asset.browser_download_url -cnotlike 'https://github.com/goking81/toolstack-web/releases/download/*/ToolStack-Windows.zip') { throw '安装包来源不符' }
+$base = 'https://github.com/goking81/toolstack-web/releases/latest/download'
 $dir = Join-Path $env:TEMP ('ToolStack-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir | Out-Null
-$zip = Join-Path $dir $asset.name
-Invoke-WebRequest $asset.browser_download_url -OutFile $zip
-if ('sha256:' + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $asset.digest) { throw '校验未通过，停止安装' }
+$zip = Join-Path $dir 'ToolStack-Windows.zip'
+Invoke-WebRequest "$base/ToolStack-Windows.zip" -OutFile $zip
+Invoke-WebRequest "$base/ToolStack-Windows.zip.sha256" -OutFile "$zip.sha256"
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+if ((Get-Content -LiteralPath "$zip.sha256" -Encoding UTF8 -Raw).Trim() -ne "$hash  ToolStack-Windows.zip") { throw '校验未通过，停止安装' }
 Expand-Archive -LiteralPath $zip -DestinationPath $dir
 $collector = Join-Path $dir 'collector'
 ```

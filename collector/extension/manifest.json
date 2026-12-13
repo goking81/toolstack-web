@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ToolStack 土司收藏",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "按 Alt+Shift+Z 收藏网页，自动连接本机采集器。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoLr6OeInZwbC3d99haj+qS4H+7eWnqpACMc7XDC3cSoIn/mP7NYyk3Emwf9oGFixPhM+Pc/Fen6m4kr0LWe+8QMkPE5z3olXafT52wNff0uzfcWjo+t2psC0KyKn6D7xJ2TGQyvXiw2ZlAOpi9hROCI4JYYB3IFZf+d58E+zmnlNEHXbmA7VTndHClkirkXc4471pT+/U87TgUAD7EB0fYYlDWtz7haMVkFD/HbmEtBTj1PtHtLGVY/vfuSXLCwuY+qClooaQTBYRZLkGLx695YWrOqGdlvWC1PODAYjDcghP1m1nHSs8JS40BrTaeaOCv70m3Ky1BaUfxRuoIFA/wIDAQAB",
   "minimum_chrome_version": "134",

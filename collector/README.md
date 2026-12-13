@@ -81,6 +81,14 @@ pwsh -NoProfile -File .\collector\update.ps1 -InstallRoot "$env:LOCALAPPDATA\Too
 
 在同一目录运行 `pwsh -NoProfile -File .\collector\setup.ps1 -Mode Full -ConfigureModel` 可修改模型配置。已停用的设备重新接入需用 `-Reauthorize` 和新授权码。自建站首次运行时加 `-Site https://你的站点域名`，不同站点另用 `-InstallRoot` 指定独立目录。
 
+## 用 Codex 帮忙安装（可选）
+
+在新电脑的 Codex 里复制下面这句话。把浏览器和旧电脑的情况改成自己的即可。
+
+> 请从 https://github.com/goking81/toolstack-web/tree/main/collector/skills/toolstack-setup 安装 toolstack-setup，帮这台 Windows 电脑配置 ToolStack 土司。我要用 Edge，旧电脑准备停用。请在本机向导里让我填写密钥，保留原设备，最后检查连接状态。
+
+如果 Codex 提示重启才能识别新 Skill，重启后输入 `$toolstack-setup 帮我继续配置土司收藏`。授权码和模型密钥请在安装窗口输入。
+
 ## 旧版与本地开发
 
 旧版 `SharedCollector` 和本机 `Collector` 沿用原路径、原启动方式。升级不会自动把旧测试库切换到正式站，新旧目录不能同时占用 7331 端口。

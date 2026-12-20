@@ -15,3 +15,23 @@ function Write-ToolStackConfig([string]$Path, $Value) {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp }
     }
 }
+
+function Set-ToolStackStartup([string]$InstallRoot, [string]$StartupFolder = [Environment]::GetFolderPath('Startup')) {
+    $shortcut = Join-Path $StartupFolder 'ToolStack Windows.lnk'
+    $target = Join-Path $InstallRoot 'start.cmd'
+    if (!(Test-Path -LiteralPath $target -PathType Leaf)) { throw '缺少启动文件。' }
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($shortcut)
+    if ((Test-Path -LiteralPath $shortcut) -and ($link.TargetPath -ne $target -or $link.Arguments)) {
+        throw '已有其他安装的启动项。请先在 shell:startup 核对 ToolStack Windows。'
+    }
+    $link.TargetPath = $target
+    $link.WorkingDirectory = $InstallRoot
+    $link.WindowStyle = 7
+    $link.Description = 'ToolStack 土司 · 登录后最小化启动采集器'
+    $link.Save()
+    $saved = $shell.CreateShortcut($shortcut)
+    if ($saved.TargetPath -ne $target -or $saved.WindowStyle -ne 7 -or $saved.WorkingDirectory -ne $InstallRoot) {
+        throw '快捷方式校验未通过。'
+    }
+}

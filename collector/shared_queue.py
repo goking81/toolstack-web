@@ -1,10 +1,11 @@
 """共享采集队列的 Supabase Data API 客户端。"""
 import base64
+from http.client import HTTPException, IncompleteRead, RemoteDisconnected
 import json
 import os
 import threading
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -50,7 +51,19 @@ class SharedQueue:
             headers["Authorization"] = "Bearer " + token
         req = Request(self.url + path, json.dumps(payload).encode("utf-8"), headers, method="POST")
         with self.opener.open(req, timeout=6) as res:
-            return json.loads(res.read(65536))
+            try:
+                return json.loads(res.read(65536))
+            except IncompleteRead as error:
+                # 部分代理在完整 RPC 回执之后断开，未发分块结束行。只接收已闭合的对象或明确的布尔回执。
+                if not path.startswith("/rest/v1/rpc/") or not res.chunked or error.expected is not None:
+                    raise
+                try:
+                    value = json.loads(error.partial)
+                except ValueError:
+                    raise error from None
+                if not isinstance(value, (bool, dict)):
+                    raise
+                return value
 
     def access_token(self, rejected=None):
         with self.session_lock:
@@ -70,12 +83,17 @@ class SharedQueue:
             token = self.access_token()
             try:
                 return self.post(path, payload, token)
+            except (RemoteDisconnected, TimeoutError):
+                # 只有读取分类可以安全重发，领取、入队和生成回执都不能重放。
+                if action != "toolstack_collection_taxonomy":
+                    raise
+                return self.post(path, payload, token)
             except HTTPError as error:
                 if error.code != 401:
                     raise
             # 会话失效时仅重新登录一次，同样的提交由数据库去重。
             return self.post(path, payload, self.access_token(rejected=token))
-        except (URLError, OSError, ValueError, TypeError, KeyError) as error:
+        except (HTTPException, OSError, ValueError, TypeError, KeyError) as error:
             raise QueueUnavailable("无法连接共享采集队列。") from error
 
     def submit(self, url, title):

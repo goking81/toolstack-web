@@ -1,11 +1,15 @@
 """同步一个 GitHub 账号的公开星标仓库，将链接交给共享采集队列。"""
+from http.client import HTTPException
+from html import unescape
 import json
 import os
 import re
 import time
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, build_opener
 
+from capture import CaptureError, fetch_public, mime
 from shared_queue import NoRedirect
 
 
@@ -63,11 +67,53 @@ class GitHubStars:
                 break
         return list(result.values())
 
+    def public_page(self):
+        """按公开个人页核对 Stars，不携带浏览器会话或授权头，缺页时放弃整批。"""
+        base = f"https://github.com/{self.login}"
+        url = base + "?tab=stars"
+        deadline = time.monotonic() + 85
+        items = {}
+        expected = None
+        for page in range((self.limit + 29) // 30):
+            if page:
+                time.sleep(1)
+            document = fetch_public(url, deadline)
+            if document.url != url or mime(document) != "text/html":
+                raise ValueError("星标页地址或格式已变化。")
+            body = document.body.decode("utf-8")
+            count = re.search(r"Stars\s*<span[^>]+>([0-9,]+)</span>", body)
+            total = int(count[1].replace(",", "")) if count else 0
+            if not total or (expected is not None and expected != total):
+                raise ValueError("无法核对完整的公开星标数量。")
+            expected = total
+            cards = re.split(r'<h3>\s*<a href="/([a-z0-9_.-]+/[a-z0-9_.-]+)">', body, flags=re.I)
+            if len(cards)//2 != min(30, total - len(items)):
+                raise ValueError("星标页项目数量不符。")
+            for name, block in zip(cards[1::2], cards[2::2]):
+                repo = name.lower()
+                stars = re.search(r'<svg aria-label="star"[^>]*>.*?</svg>\s*([0-9,]+)\s*<', block, re.S)
+                if (not REPO.fullmatch(repo) or repo.split("/")[1] in (".", "..")
+                        or repo in items or not stars):
+                    raise ValueError("星标页仓库或星数无效。")
+                number = int(stars[1].replace(",", ""))
+                if number > 999_999_999:
+                    raise ValueError("星数超出范围。")
+                items[repo] = {"url":"https://github.com/" + repo, "stars":number}
+                if len(items) == min(self.limit, total):
+                    return list(items.values())
+            next_link = re.search(r'<a [^>]+href="([^"]*[?&]after=[^"]+)"[^>]*>\s*Next\s*</a>', body)
+            url = unescape(next_link[1]) if next_link else ""
+            params = parse_qs(urlsplit(url).query)
+            if not url.startswith(base + "?") or set(params) != {"after","tab"} or params["tab"] != ["stars"]:
+                raise ValueError("星标列表缺少有效的下一页。")
+        raise ValueError("未取得完整星标列表。")
+
     def sync(self, queue):
         claim = queue.rpc("toolstack_claim_stars", {"p_login":self.login})
         if claim["status"] != "claimed":
             return claim
         retry_seconds = None
+        interval = self.interval
         try:
             items = self.repositories()
         except HTTPError as error:
@@ -81,13 +127,20 @@ class GitHubStars:
                     retry_seconds = int(reset) - int(time.time())
                 elif error.code == 429 or error.headers.get("X-RateLimit-Remaining") == "0":
                     retry_seconds = 900
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                # 仅匿名 API 主额度耗尽时读取用户的公开网页。其他拒绝与频率限制保持原退避行为。
+                if not self.token and error.code == 403 and not delay and error.headers.get("X-RateLimit-Remaining") == "0":
+                    try:
+                        items = self.public_page()
+                        interval = max(interval, min(10080, (retry_seconds + 59)//60))
+                    except (CaptureError, HTTPException, OSError, ValueError):
+                        items = None
+        except (HTTPException, OSError, ValueError, TypeError, KeyError, AttributeError):
             items = None
         if retry_seconds is not None:
             # 与共享库的 15 分钟下限和 7 天上限保持一致。
             retry_seconds = max(900, min(retry_seconds, 604800))
         result = queue.rpc("toolstack_finish_stars", {
-            "p_token":claim["token"], "p_interval":self.interval, "p_items":items,
+            "p_token":claim["token"], "p_interval":interval, "p_items":items,
             "p_retry_seconds":retry_seconds,
         }) or {"status":"lease_lost"}
         if result["status"] == "failed" and retry_seconds is not None:

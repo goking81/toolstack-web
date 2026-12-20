@@ -41,7 +41,7 @@
 
 依据小耳自己的作品说明，参考仓库是 [Jane-xiaoer/wtf-was-that-site](https://github.com/Jane-xiaoer/wtf-was-that-site)，仓库标注 [MIT 许可](https://github.com/Jane-xiaoer/wtf-was-that-site/blob/main/LICENSE)。已核对公开 README 中的两条入口：独立 Chromium 扩展监听收藏事件，或者使用 macOS FSEvents 和 launchd。扩展保留了原项目的 MIT 许可证。
 
-Windows 采集经扩展进入本机 Python 接收器，再进入项目的共享去重、截图、简介生成和草稿审核。安装、升级和诊断由 PowerShell 脚本及 toolstack-setup 说明提供。
+Windows 采集经扩展进入本机 Python 接收器，再进入项目的共享去重、配图、简介生成和自动公开流程。安装、升级和诊断由 PowerShell 脚本及 toolstack-setup 说明提供。
 
 ### Windows 采集与换机
 
@@ -53,7 +53,7 @@ Windows A 已通过 GitHub Stars 单次同步、Qwen 私有草稿、网站审核
 
 ### 共享采集处理器
 
-Windows 可处理单条任务，也可持续处理。截图、简介和分类会一起保存为私有草稿。网站可审核草稿、控制公开权限、重试失败、管理共享分类和 Blocklist。Stars 同步绑定一个 GitHub 账号，和浏览器收藏共用去重规则。见[处理器运行说明](collector/README.md#处理共享队列)和[本机联调方法](supabase/README.md#私有草稿联调)。
+Windows 可处理单条任务，也可持续处理。完成采集后，配图、简介、分类与公开状态一起写入。后台可编辑、撤回、重试失败、管理共享分类和 Blocklist。Stars 同步绑定一个 GitHub 账号，与浏览器收藏共用去重规则，按首次入队来源分目录。见[处理器运行说明](collector/README.md#处理共享队列)和[本机联调方法](supabase/README.md#采集与公开联调)。
 
 ## 正式部署
 
@@ -63,12 +63,26 @@ Windows 可处理单条任务，也可持续处理。截图、简介和分类会
 2. 在 [wrangler.jsonc](wrangler.jsonc) 核对 Worker 名、域名和 `TOOLSTACK_PUBLIC_ORIGIN`。自行部署时改用自己的域名并核对所属 Cloudflare 账号。此配置关闭 workers.dev 和预览网址。
 3. 首次发布用 `wrangler deploy --secrets-file <仓库外的私有配置文件>`。JSON 只含 `TOOLSTACK_SUPABASE_URL`、`TOOLSTACK_SUPABASE_PUBLISHABLE_KEY`、`TOOLSTACK_REVIEW_EMAIL` 三项。后续可直接 `wrangler deploy` 使用已有的机密绑定。仅在受信任的发布环境中操作，配置文件不进 Git。
 4. 在 HTTPS 后台用审核账号口令登录。登录会话由 Supabase Auth 签发，仅通过 HttpOnly、Secure、SameSite=Strict 的本站 Cookie 传递。审核权限由数据库再次校验。审核口令、设备口令和模型密钥都无需写入 Worker 配置。
-5. 发布前执行 `node --test worker.test.mjs catalog.test.cjs admin.test.cjs collector/collection.test.cjs`、`python -B -X utf8 -m unittest discover -s collector -p "test_*.py"` 和 `wrangler deploy --dry-run`。发布后用 `wrangler deployments list` 核实版本和流量，实测域名、登录退出、匿名权限、资源与截图的缓存策略。必要时用 `wrangler rollback <已验收的版本 ID>` 恢复站点版本，单独核对数据库兼容性。
+5. 发布前执行 `node --test worker.test.mjs cloud-stars.test.mjs catalog.test.cjs admin.test.cjs collector/collection.test.cjs`、`python -B -X utf8 -m unittest discover -s collector -p "test_*.py"` 和 `wrangler deploy --dry-run`。发布后用 `wrangler deployments list` 核实版本和流量，实测域名、登录退出、匿名权限、资源与截图的缓存策略。必要时用 `wrangler rollback <已验收的版本 ID>` 恢复站点版本，单独核对数据库兼容性。
 
 ### 2026-12-13 上线验收
 
 - 线上 13 个静态文件逐字节比对通过。真实审核登录、临时标签新增与清理、分类、采集记录、退出和过期会话拒绝通过。首发未复制任何本机样本或测试库草稿。
 - Chromium 159.0.8154.6，1366、390、320 像素宽度均无横向溢出。用浏览器拦截资源接口向正式页面提供 5000 条模拟记录，1280 × 720、DPR 1、Windows 和 i5-14500。80 次输入，匹配 P95 为 0.4 ms，输入到第二次动画帧回调 P95 为 29.8 ms。该值是绘制代理，测量不含首屏下载和数据库查询。
+
+## 云端 Stars
+
+站点负责人操作一次。部署全部迁移、设备授权服务和 Worker 后，使用已登录目标账号的 Wrangler 4 与 PowerShell 7。在仓库根目录运行 `pwsh -NoProfile -File ./setup-cloud-stars.ps1 -Login 你的GitHub用户名`。在网站后台「采集设备」登记独立设备并在本地输入一次性授权码。也可加 `-AdminLogin`，仅在本机提示中输入本站口令，由脚本登记后退出。先核实 wrangler.jsonc 指向可信站点、目标 Worker 正确。已有绑定时脚本会停止。
+
+脚本只把独立设备登录信息和 GitHub 用户名通过标准输入交给 Wrangler 的 TOOLSTACK_STARS 机密绑定。它是普通采集设备，无管理员权限。无需 GitHub 私人令牌、模型密钥或任何 Windows 电脑的凭据。未配置时定时入口不访问 GitHub。停用时先在后台停用对应设备，并移除绑定。已绑定的站点仍可由桌面补同步，取消星标不删除资源。
+
+Worker 每 5 分钟尝试领取一次到期同步，数据库限制成功后至少间隔 60 分钟，单批最多 500 项。分页失败时整批放弃，GitHub 限流按响应退避。普通完整模式每 5 分钟检查补同步，使用同一占用锁。显式设置桌面同步环境变量时沿用该配置。云端仅发现公开项目，配图与 AI 由在线完整模式处理。检查共享库 stars_sync 的 last_status、last_sync_at、scanned、queued 和 Worker 执行记录。
+
+## 跨电脑发行验收
+
+1. 按正式部署测试命令执行 Node 和 Python 测试。使用 `pwsh -NoProfile -File collector/package.ps1 -OutputDirectory <空目录>` 生成白名单发行包。在仓库根目录运行 `python collector/verify_package.py <ZIP路径>` 比对校验文件、文件清单及源码。
+2. 将 ZIP 解压到新目录。指向解压目录的 collector 子目录设置 TOOLSTACK_TEST_PACKAGE。分别设置 TOOLSTACK_TEST_INSTALLER 为 Full、Lite，使用已安装 Playwright 和 Chromium 的 Python 运行 `python -B -X utf8 supabase/local_api_smoke.py --installer-only`。另行执行 `python -B -X utf8 supabase/local_api_smoke.py --stars` 验证双设备并发、浏览器与共享库。测试使用隔离 Docker 数据库、独立临时安装目录和模拟模型。不要使用真实凭据。测试快捷方式不进入真实启动文件夹。
+3. 核对安装后加密存储、配对文件、升级、登录自启目标与离线恢复。发行标签和源码一致后上传 ZIP 与 SHA-256，再从最新发行页下载并复验。第二台实机、重启及用户浏览器快捷键分开记录。
 
 ## 0.3.0 发行验证
 

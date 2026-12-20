@@ -8,14 +8,15 @@ $source = if ($env:TOOLSTACK_TEST_PACKAGE) { $env:TOOLSTACK_TEST_PACKAGE } else 
 $setup = Join-Path $source 'setup.ps1'
 function Read-Host($Prompt,[switch]$MaskInput) {
     if ($Prompt -like '粘贴一次性授权码*' -and $MaskInput) { return [Console]::ReadLine() }
-    if ($Prompt -eq 'Qwen 接口地址') { return 'https://model.example/v1' }
+    if ($Prompt -like '选择模式*默认 1*') { return '' }
+    if ($Prompt -eq 'Qwen 接口地址') { return 'https://model.example/v1/models/' }
     if ($Prompt -like '输入 model.example *' -and $MaskInput) { return 'fixture-only' }
     if ($Prompt -like '模型名*') { return '' }
     throw '非预期的交互'
 }
 function Invoke-RestMethod($Uri) {
     if ($Uri -ne 'https://model.example/v1/models') { throw '未知模型地址' }
-    @{data=@(@{id='qwen-test'})}
+    @{data=@(@{id='Qwen3.8'},@{id='Qwen4.0'})}
 }
 function Invoke-WebRequest($Uri,$Body,$Method,$ContentType,$MaximumRedirection) {
     if ($Uri -ne 'https://tools.example/api/setup/activate' -or $Method -ne 'Post' -or $MaximumRedirection -ne 0) {
@@ -23,15 +24,20 @@ function Invoke-WebRequest($Uri,$Body,$Method,$ContentType,$MaximumRedirection) 
     }
     Microsoft.PowerShell.Utility\Invoke-WebRequest -Method Post -Uri "http://127.0.0.1:$Port/api/setup/activate" -NoProxy -MaximumRedirection 0 -ContentType $ContentType -Body $Body
 }
-& $setup -Mode $Mode -InstallRoot $InstallRoot -Site 'https://tools.example' -NoStart
+$options = if ($Mode -eq 'Lite') { @{ Mode='Lite' } } else { @{} }
+& $setup @options -InstallRoot $InstallRoot -Site 'https://tools.example' -NoStart
 if ($LASTEXITCODE) { throw '安装失败' }
 . (Join-Path $InstallRoot 'config.ps1')
+# 快捷方式只写入临时测试目录，不能影响当前用户真正的登录启动。
+Set-ToolStackStartup $InstallRoot $InstallRoot
+Set-ToolStackStartup $InstallRoot $InstallRoot
 $deviceFile = Join-Path $InstallRoot 'device.dpapi'
 $device = Read-ToolStackConfig $deviceFile
 if ($device.mode -ne $Mode -or $device.password.Length -ne 64) { throw '设备配置不正确' }
 if ((Get-Content -LiteralPath $deviceFile -Encoding UTF8 -Raw).Contains($device.password)) { throw '设备信息未加密' }
 if ($Mode -eq 'Full') {
-    if ((Read-ToolStackConfig (Join-Path $InstallRoot 'model-config.dpapi')).model -ne 'qwen-test') { throw '模型配置未保存' }
+    $model = Read-ToolStackConfig (Join-Path $InstallRoot 'model-config.dpapi')
+    if ($model.model -ne 'Qwen4.0' -or $model.baseUrl -ne 'https://model.example/v1') { throw '模型选择或地址不正确' }
 } elseif (Test-Path -LiteralPath (Join-Path $InstallRoot '.venv')) { throw '轻量模式不应安装浏览器' }
 $pairFile = Join-Path $InstallRoot 'extension/collector.json'
 $pair = Get-Content -LiteralPath $pairFile -Encoding UTF8 -Raw | ConvertFrom-Json -AsHashtable

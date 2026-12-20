@@ -1,3 +1,4 @@
+import {syncCloudStars} from './cloud-stars.mjs';
 import common from './catalog-common.cjs';
 import catalog from './shared-catalog.cjs';
 
@@ -92,6 +93,10 @@ async function route(req, env) {
 }
 
 export default {
+  async scheduled(_event, env) {
+    const result = await syncCloudStars(env);
+    if (result.status === 'completed') console.log('GitHub Stars', result.scanned, result.queued);
+  },
   async fetch(req, env) {
     let result;
     try {

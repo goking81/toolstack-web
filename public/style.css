@@ -50,6 +50,16 @@ dialog{border:3px solid var(--brand);background:#fffbed;box-shadow:8px 8px 0 #24
 /* 管理入口沿用资源库的像素面板。 */
 .admin-entry{margin-left:auto}.admin-login{max-width:460px}.admin-login code{overflow-wrap:anywhere}
 #sidebar[hidden]{display:none}#sidebar[hidden]+main{grid-column:1/-1}
+.directories{padding-bottom:12px;border-bottom:2px solid #b6c29b}
+.directories .side-item{gap:8px;white-space:nowrap}
+.directories small{margin-left:auto;font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+  .directories{display:flex;gap:5px;padding:0 0 8px;border:0}
+  .directories .side-item{justify-content:center;width:auto;flex:1 0 auto;gap:4px;padding:6px 4px}
+  .directories .ico{display:none}.directories small{display:inline;margin-left:0}
+  .toolbar{flex-wrap:wrap}
+}
+@media(max-width:374px){.directories small{display:none}}
 
 /* 设备名允许连续英文，手机上给授权操作留出空间。 */
 #devices .taxonomy-row span,#disable-device h2{overflow-wrap:anywhere}

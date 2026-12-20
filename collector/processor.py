@@ -1,6 +1,7 @@
-"""手动处理一个共享采集任务，保存私有草稿供后续审核。"""
+"""处理共享采集任务，资源可见性由共享库在写入时决定。"""
 import argparse
 import base64
+from http.client import HTTPException
 from importlib.util import find_spec
 import json
 import os
@@ -9,6 +10,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
@@ -132,7 +134,19 @@ def process_one(queue, capture, analyze, load_taxonomy=None):
     try:
         response = analyze(title, excerpt, taxonomy) if taxonomy else analyze(title, excerpt)
         draft = validate_draft(response, taxonomy)
-    except (OSError, ValueError, TypeError, KeyError, IndexError):
+    except HTTPError as error:
+        # 服务端原文可能包含敏感信息，只打印状态码和已知原因。
+        hint = ""
+        with error:
+            if error.code == 503:
+                try:
+                    if json.loads(error.read(4096))["error"]["type"] == "out_of_memory":
+                        hint = "模型服务可用内存不足，无法加载模型。释放容量后请在采集记录中重试。"
+                except (HTTPException, OSError, ValueError, TypeError, KeyError):
+                    pass
+        print(f"模型接口返回 HTTP {error.code}。{hint}", file=sys.stderr)
+        return fail("model_failed")
+    except (HTTPException, OSError, ValueError, TypeError, KeyError, IndexError):
         return fail("model_failed")
     try:
         return "completed" if queue.complete_draft(*lease, draft, screenshot) is True else "lease_lost"
@@ -169,9 +183,13 @@ def main(argv=None):
         next_stars = 0
         while True:
             try:
-                if args.watch and stars and time.monotonic() >= next_stars:
-                    next_stars = time.monotonic() + 60
-                    sync_stars(stars, queue, quiet=True)
+                if args.watch and time.monotonic() >= next_stars:
+                    next_stars = time.monotonic() + (60 if stars else 300)
+                    # 自建站保留显式配置；换机后由站点告知是否需要补同步。
+                    if stars:
+                        sync_stars(stars, queue, quiet=True)
+                    else:
+                        sync_overdue_stars(queue)
                 result = process_one(queue, capture_isolated, model.analyze, taxonomy)
                 if not args.watch or result != "empty":
                     print_result(result)
@@ -189,6 +207,16 @@ def main(argv=None):
     except (QueueUnavailable, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1
+
+
+def sync_overdue_stars(queue):
+    try:
+        login = queue.rpc("toolstack_stars_fallback", {}).get("login")
+        if login:
+            sync_stars(GitHubStars(login, 500, 60), queue, quiet=True)
+    except (QueueUnavailable, ValueError, AttributeError):
+        # 旧站点缺少此接口时，仍然正常处理收藏队列。
+        print("暂时无法检查 Stars 补同步，稍后自动重试。", file=sys.stderr)
 
 
 def sync_stars(stars, queue, quiet=False):
@@ -213,7 +241,7 @@ def sync_stars(stars, queue, quiet=False):
 def print_result(result):
     print({
         "empty": "采集队列为空。",
-        "completed": "已保存私有草稿。",
+        "completed": "采集完成，已保存到资源库。",
         "capture_failed": "页面截图失败，已记录。",
         "analysis_not_authorized": "任务已尝试生成或剩余时间不足，已记录。",
         "model_failed": "简介与分类生成失败，已记录。",

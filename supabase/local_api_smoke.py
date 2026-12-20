@@ -199,10 +199,10 @@ def verify_processor(client, old_client, old, new, sql):
         "土司采集验证", "整理和检索收藏链接。", "办公效率", "网站", "{收藏,检索}", "ffd8ff",
     ), row
     assert 8 < int(size) <= 393216, row
-    print(f"PASS: Chromium JPEG ({size} bytes), structured model fixture, and atomic private draft persistence.")
+    print(f"PASS: Chromium JPEG ({size} bytes), structured model fixture, and atomic resource persistence.")
 
 
-def run(processor=False, review=False, stars=False, scale=False):
+def run(processor=False, review=False, stars=False, scale=False, installer_only=False):
     tag = "toolstack-api-" + secrets.token_hex(4)
     secret, db_password, rest_password = (secrets.token_hex(24) for _ in range(3))
     publishable = "sb_publishable_" + secrets.token_hex(24)
@@ -276,7 +276,9 @@ def run(processor=False, review=False, stars=False, scale=False):
         if review:
             for name in ("20261201034522_toolstack_shared_review.sql", "20261201034523_toolstack_stars_sync.sql",
                          "20261201035255_toolstack_shared_library.sql", "20261212055310_toolstack_scoped_stars_and_settings.sql",
-                         "20261212180000_toolstack_device_setup.sql"):
+                         "20261212180000_toolstack_device_setup.sql", "20261217023322_toolstack_auto_publish_collections.sql",
+                         "20261217080443_toolstack_github_collection_sources.sql", "20261217081235_toolstack_github_previews.sql",
+                         "20261220034020_toolstack_stars_fallback.sql"):
                 migration = ROOT / "supabase/migrations" / name
                 sql("begin;\n" + migration.read_text(encoding="utf-8") + "\ncommit;")
         labels = ("a", "b", "unregistered", "reviewer") if review else ("a", "b", "unregistered")
@@ -306,7 +308,11 @@ def run(processor=False, review=False, stars=False, scale=False):
                            input=json.dumps({"auth":auth_host,"rest":rest_host,"key":publishable,
                                              "service":jwt(secret,"service_role"),"reviewer":accounts[3][0],
                                              "password":accounts[3][1],"url":url,
-                                             "install":str(tmp / "安装 测试")}), text=True, encoding="utf-8")
+                                             "install":str(tmp / "安装 测试"),"installerOnly":installer_only}), text=True, encoding="utf-8")
+            if installer_only:
+                assert sql("select count(*) from toolstack_private.collection_jobs where from_stars and state='queued';") == "1"
+                print("PASS: 云端独立发现一条公开仓库，重复执行不重复入队。")
+                return
         https = build_opener(NoRedirect(),HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))),ProxyHandler({}))
 
         def start_receiver(account):
@@ -492,18 +498,21 @@ def verify_review(stack, tmp, url, cert, publishable, reviewer, clients, sql, jo
             visitor.on("pageerror", lambda error:errors.append(str(error)))
             public_shot = origin + f"/shared/screenshots/{job_id}"
             private_shot = origin + f"/api/admin/shared/screenshots/{job_id}"
-            assert visitor.request.get(public_shot).status == 404
+            assert visitor.request.get(public_shot).status == 200
             assert visitor.request.get(private_shot).status == 401
             assert visitor.request.get(origin+"/api/admin/shared").status == 401
-            assert visitor.request.get(origin+"/api/resources").json()["resources"] == []
+            assert [r["id"] for r in visitor.request.get(origin+"/api/resources").json()["resources"]] == [job_id]
+            visitor.route("**/api/resources", lambda route:route.fulfill(status=502, body="{}"), times=1)
+            visitor.goto(origin)
+            expect(visitor.get_by_text("土司采集验证", exact=True)).to_be_visible()
             admin.goto(origin+"/admin#collection")
             admin.get_by_label("管理员口令").fill(password)
             admin.get_by_role("button", name="登录", exact=True).press("Enter")
-            expect(admin.get_by_text("私有草稿", exact=True)).to_be_visible()
+            expect(admin.get_by_text("已公开", exact=True)).to_be_visible()
             expect(admin.locator("summary")).to_contain_text("最近重复与拦截")
             review = admin.locator(f'button[data-review="{job_id}"]')
             review.press("Enter")
-            drawer = admin.get_by_role("dialog", name="审核共享草稿")
+            drawer = admin.get_by_role("dialog", name="编辑资源")
             expect(drawer).to_be_visible()
             expect(drawer.get_by_label("资源名称")).to_be_focused()
             expect(drawer.get_by_role("img", name="资源截图")).to_be_visible()
@@ -512,7 +521,7 @@ def verify_review(stack, tmp, url, cert, publishable, reviewer, clients, sql, jo
             expect(review).to_be_focused()
             review.press("Enter")
             drawer.get_by_label("资源名称").fill("土司审核验收")
-            drawer.get_by_label("公开资源").check()
+            expect(drawer.get_by_label("公开资源")).to_be_checked()
             drawer.get_by_role("button", name="保存资源").press("Enter")
             expect(admin.get_by_text("已公开", exact=True)).to_be_visible()
             expect(review).to_be_focused()
@@ -526,7 +535,8 @@ def verify_review(stack, tmp, url, cert, publishable, reviewer, clients, sql, jo
             review.press("Enter")
             drawer.get_by_label("公开资源").uncheck()
             drawer.get_by_role("button", name="保存资源").press("Enter")
-            expect(admin.get_by_text("私有草稿", exact=True)).to_be_visible()
+            expect(admin.get_by_text("私有", exact=True)).to_be_visible()
+            assert clients[0].submit("https://toolstack-dual.example/?x=1", "重复收藏")["status"] == "duplicate"
             visitor.reload()
             assert visitor.request.get(public_shot).status == 404
             assert visitor.request.get(origin+"/api/resources").json()["resources"] == []
@@ -642,7 +652,7 @@ def verify_search_scale(sql, origin):
         insert into toolstack_private.collection_jobs (url,host,title,submitted_by,state)
         select 'https://toolstack-scale.example/'||i, 'toolstack-scale.example', '集成验收'||lpad(i::text,5,'0'),
             (select user_id from toolstack_private.collection_reviewers limit 1), 'completed'
-        from generate_series(1,4998) i returning id,title
+        from generate_series(1,4997) i returning id,title
       )
       insert into toolstack_private.collection_drafts (job_id,name,description,purpose,form,tags,is_public)
       select id,title,'用于测量资源搜索。','编程开发','开源项目',array['开源组件'],true from jobs;
@@ -687,10 +697,16 @@ def verify_search_scale(sql, origin):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--processor", action="store_true", help="增加 Chromium 截图与私有草稿联调。")
+    parser.add_argument("--processor", action="store_true", help="增加 Chromium 截图与资源写入联调。")
     parser.add_argument("--review", action="store_true", help="增加网站共享审核、重试和读写权限联调。")
     parser.add_argument("--stars", action="store_true", help="增加 Stars 共享占用和同步联调。")
     parser.add_argument("--scale", action="store_true", help="全部联调以及 5000 条公开共享资源的即时搜索测量。")
+    parser.add_argument("--installer-only", action="store_true", help="只验证 Windows 安装、升级和独立云端入队。")
     args = parser.parse_args()
+    if args.installer_only:
+        if os.environ.get("TOOLSTACK_TEST_INSTALLER") not in ("Full", "Lite"):
+            parser.error("请指定 TOOLSTACK_TEST_INSTALLER 为 Full 或 Lite")
+        run(processor=True, review=True, installer_only=True)
+        raise SystemExit(0)
     stars = args.stars or args.scale
     run(args.processor or args.review or stars, args.review or stars, stars, args.scale)

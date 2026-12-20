@@ -1,13 +1,15 @@
 """为收藏链接生成静态预览。渲染进程只接收待采集的 URL。"""
 import base64
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPSConnection, HTTPException
 import ipaddress
 import json
+import re
 import socket
 import sys
 import time
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 
 MAX_IMAGE = 384 * 1024
@@ -40,7 +42,7 @@ def public_address(host, port):
     return str(addresses[0])
 
 
-def fetch_public(url, deadline):
+def fetch_public(url, deadline, limit=MAX_RESPONSE):
     for _ in range(4):
         if any(ord(char) < 32 or char in "\\\x7f" for char in url):
             raise CaptureError("链接含有无效字符。")
@@ -75,7 +77,7 @@ def fetch_public(url, deadline):
                     raise CaptureError("页面响应无法截图。")
                 body = bytearray()
                 # read1 每次最多进行一次底层缓冲区填充，避免慢响应绕过总时间限制。
-                while time.monotonic() < deadline and len(body) <= MAX_RESPONSE:
+                while time.monotonic() < deadline and len(body) <= limit:
                     chunk = reply.read1(65536)
                     if not chunk:
                         return Response(url, reply.getheader("Content-Type", ""), bytes(body))
@@ -88,6 +90,107 @@ def fetch_public(url, deadline):
 
 def mime(response):
     return response.content_type.partition(";")[0].strip().lower()
+
+
+class GitHubImages(HTMLParser):
+    """只看仓库分享图和 README 中的项目配图，忽略导航、头像及推广素材。"""
+
+    def __init__(self, document):
+        super().__init__()
+        self.url = document.url
+        self.article = False
+        self.ranks = {}
+        self.feed(document.body.decode("utf-8", "replace"))
+        self.close()
+
+    def handle_endtag(self, tag):
+        if tag == "article":
+            self.article = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "article":
+            self.article = True
+        data = dict(attrs)
+        if tag == "meta" and data.get("property") == "og:image":
+            src = data.get("content") or ""
+            rank = 0 if src.startswith("https://repository-images.githubusercontent.com/") else 5
+        elif tag == "img" and self.article:
+            src = data.get("src") or ""
+            hint = " ".join((unquote((data.get("data-canonical-src") or src).split("?")[0]), data.get("alt") or "")).lower()
+            if re.search(r"badge|shields\.io|sponsor|donat|reward|qrcode|qr[-_]code|[-_/]qr[./_-]|weixin|"
+                         r"join[-_](us|group)|teacher[-_]id|wechat[-_](group|qr)|wx[-_]group|"
+                         r"alipay|paypal|star[-_]?history|starchart|contrib|visitor[-_]?count|visitor-badge|buymeacoffee|"
+                         r"赞赏|打赏|捐赠|赞助|扫码|二维码|收款|微信|加群|交流群|公众号|广告|训练营|\.svg\b", hint):
+                return
+            if re.search(r"banner|hero|cover|封面", hint):
+                rank = 1
+            elif re.search(r"logo|icon|avatar|图标", hint):
+                rank = 4
+            elif re.search(r"preview|screenshot|overview|demo|showcase|dashboard|界面|截图|预览|展示", hint):
+                rank = 2
+            else:
+                rank = 3
+        else:
+            return
+        if not src or len(src) > 4096:
+            return
+        try:
+            url = urljoin(self.url, src)
+            target = urlsplit(url)
+        except ValueError:
+            return
+        if target.scheme != "https" or target.netloc not in {
+            "github.com", "raw.githubusercontent.com", "user-images.githubusercontent.com",
+            "repository-images.githubusercontent.com", "camo.githubusercontent.com", "opengraph.githubassets.com",
+            "private-user-images.githubusercontent.com",
+        }:
+            return
+        if target.netloc == "github.com" and "/raw/" in target.path:
+            url = "https://raw.githubusercontent.com" + target.path.replace("/raw/", "/", 1)
+        self.ranks[url] = min(rank, self.ranks.get(url, rank))
+
+    def candidates(self):
+        # 预留一个名额给仓库自己的分享卡片，避免在大量无效的 README 图片上耗尽预算。
+        ordered = sorted(self.ranks, key=self.ranks.get)
+        return [u for u in ordered if self.ranks[u] < 5][:5] + [u for u in ordered if self.ranks[u] == 5][:1]
+
+
+def github_cover(page, document, deadline, fetch=fetch_public):
+    """在离线的 Chromium 中解码项目图并生成 16:9 JPEG，不在访客浏览器中请求第三方资源。"""
+    from playwright.sync_api import Error
+
+    if not re.fullmatch(r"https://github\.com/[\w-]+/[\w.-]+/?", document.url, re.ASCII):
+        return None
+    try:
+        images = GitHubImages(document)
+    except (ValueError, AssertionError):
+        return None
+    for url in images.candidates():
+        if time.monotonic() >= deadline:
+            break
+        try:
+            try:
+                asset = fetch(url, deadline, 5*1024*1024)
+            except (TimeoutError, HTTPException):
+                asset = fetch(url, deadline, 5*1024*1024)
+            kind = mime(asset)
+            if kind not in ("image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"):
+                continue
+            encoded = base64.b64encode(asset.body).decode("ascii")
+            page.set_content('<body style="margin:0;background:#fafaf8">'
+                             f'<img style="width:100%;height:100%;object-fit:contain" src="data:{kind};base64,{encoded}">',
+                             timeout=3500)
+            width, height = page.locator("img").evaluate("img => [img.naturalWidth,img.naturalHeight]", timeout=1500)
+            if min(width,height) < 128 or max(width,height) < 240 or not .45 <= width/height <= 4:
+                continue
+            for quality in (82, 54):
+                jpeg = page.screenshot(type="jpeg", quality=quality, animations="disabled", timeout=3000)
+                if 8 <= len(jpeg) <= MAX_IMAGE:
+                    # GitHub 的公开 README 附件也可能带短期签名，只记录无参数的来源。
+                    return jpeg, url.split("?")[0], images.ranks[url]
+        except (CaptureError, Error, OSError, ValueError, HTTPException):
+            continue
+    return None
 
 
 def capture_page(url, fetch=fetch_public, executable_path=None):
@@ -112,6 +215,7 @@ def capture_page(url, fetch=fetch_public, executable_path=None):
                                               java_script_enabled=False, service_workers="block", accept_downloads=False)
                 context.route_web_socket("**/*", lambda web_socket: web_socket.close())
                 page = context.new_page()
+                cover = github_cover(page, document, min(deadline, time.monotonic()+13), fetch)
                 main_pending, requests, remaining = True, 0, 8 * 1024 * 1024
 
                 def load(route):
@@ -122,7 +226,7 @@ def capture_page(url, fetch=fetch_public, executable_path=None):
                         route.fulfill(status=200, content_type=document.content_type, body=document.body)
                         return
                     allowed = ASSET_TYPES.get(request.resource_type, ())
-                    if request.method != "GET" or not allowed or requests >= 32 or remaining <= 0:
+                    if cover or request.method != "GET" or not allowed or requests >= 32 or remaining <= 0:
                         route.abort()
                         return
                     requests += 1
@@ -140,6 +244,12 @@ def capture_page(url, fetch=fetch_public, executable_path=None):
                 context.route("**/*", load)
                 page.goto(document.url, wait_until="load", timeout=39000)
                 title = page.title().strip()[:100]
+                if cover and title:
+                    readme = page.locator("article").first
+                    text = readme.inner_text(timeout=3000) if readme.count() else ""
+                    summary = page.locator('meta[name="description"]').first
+                    description = summary.get_attribute("content") if summary.count() else ""
+                    return title, ((description or "") + "\n" + text).strip()[:4000], cover[0]
                 excerpt = page.locator("body").inner_text(timeout=4000).strip()[:4000]
                 screenshot = page.screenshot(type="jpeg", quality=72, animations="disabled", timeout=8000)
                 if len(screenshot) > MAX_IMAGE:

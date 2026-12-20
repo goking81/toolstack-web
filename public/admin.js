@@ -141,7 +141,7 @@ function editResource(existing, shared=false) {
   const r = existing ?? {id:null, name:'', url:'', description:'', tags:[], public:state.defaultPublic};
   showDialog('#drawer', `<form id="edit-resource" data-id="${r.id??''}"
     ${Number.isSafeInteger(r.revision)?`data-revision="${r.revision}"`:''} ${shared?'data-shared-review':''}>
-    <div class="drawer-head"><h2 id="drawer-title">${shared?'审核共享草稿':existing?'编辑资源':'添加资源'}</h2><button type="button" data-action="close" aria-label="关闭编辑抽屉">×</button></div>
+    <div class="drawer-head"><h2 id="drawer-title">${existing?'编辑资源':'添加资源'}</h2><button type="button" data-action="close" aria-label="关闭编辑抽屉">×</button></div>
     ${r.screenshot?`<div class="drawer-preview"><div class="thumb"><img src="${esc(r.screenshot)}" alt="资源截图"></div></div>`:''}
     <label class="field">资源名称<input name="name" value="${esc(r.name)}" required maxlength="100" autofocus></label>
     <label class="field">资源链接<input name="url" type="url" value="${esc(r.url)}" required maxlength="2048" ${shared?'readonly':''}>${shared?'':'<small>变更链接会清除原截图。</small>'}</label>
@@ -177,7 +177,7 @@ async function loadShared(before=null) {
 }
 function sharedStatus(job) {
   if (job.deleted) return '回收站';
-  if (job.state==='completed') return job.hasDraft ? (job.public?'已公开':'私有草稿') : '已完成';
+  if (job.state==='completed') return job.hasDraft ? (job.public?'已公开':'私有') : '已完成';
   if (job.state==='failed') return '失败';
   if (job.state==='leased') return '采集中';
   if (job.blocked) return 'Blocklist 已拦截';
@@ -198,7 +198,7 @@ function renderShared() {
     ${jobs.map(job=>`<tr><td class="name-cell"><strong>${esc(job.name ?? job.title)}</strong><small>${esc(job.url)}</small></td>
     <td>${esc(sharedStatus(job))}${job.state==='failed'?`<br><small>${esc(errors[job.failureCode] ?? '采集占用多次超时')}</small>`:''}
     ${job.retries?`<br><small>已重试 ${job.retries} 次</small>`:''}</td><td>${new Date(job.createdAt).toLocaleString('zh-CN')}</td>
-    <td>${job.hasDraft&&!job.deleted?`<button data-review="${job.id}">审核</button>`:job.state==='failed'?
+    <td>${job.hasDraft&&!job.deleted?`<button data-review="${job.id}">编辑</button>`:job.state==='failed'?
       `<button data-retry-job="${job.id}" ${job.blocked?'disabled title="请先检查共享 Blocklist"':''}>重试</button>`:''}</td></tr>`).join('') ||
       `<tr><td colspan="4">${sharedState?'暂无任务。':'正在读取共享队列…'}</td></tr>`}</tbody></table></div>
     ${newer||older?`<div class="pager"><button data-action="latest-shared" ${newer?'':'disabled'}>最新任务</button>
@@ -300,6 +300,7 @@ function renderSettings() {
   const prefix=state.shared?'共享':'';
   $('#main').innerHTML = `<h1>系统设置</h1><div class="two-col">
     <section class="panel"><h2>资源公开权限</h2><form id="settings">
+      ${state.shared?'<p class="muted">AI 采集完成后自动公开。含已识别凭据参数或被屏蔽的链接保持私有。可在资源管理中随时修改或转为私有。</p>':''}
       <label class="switch-row">${state.shared?'手动添加的资源默认公开':'新资源默认公开'}<input type="checkbox" name="defaultPublic" ${state.defaultPublic?'checked':''}></label>
       <button class="primary">保存设置</button></form></section>
     <section class="panel"><h2>${prefix} Blocklist</h2><p class="muted">${state.shared?'连接同一项目的采集器':'本机采集器'}会拦截名单中的域名及其子域名。</p>

@@ -14,16 +14,16 @@
 
 ![桌面资源库，按用途和形态筛选 Notion、Visual Studio Code 和 Excalidraw](docs/images/library.png)
 
-<sub>界面截图取自本地演示和独立浏览器测试。截图中的工具、设备名都用于演示，线上只展示管理员已公开的资源。</sub>
+<sub>界面截图取自本地演示和独立浏览器测试。线上只展示公开资源，设为私有或移入回收站后，访客也无法再读取配图。</sub>
 
 ## 从收藏到找回
 
 | | 怎么用 |
 | --- | --- |
 | **收藏** | 在 Chrome 或 Edge 点吐司图标，或按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>。还可以同步指定账号最近的公开 GitHub Stars。 |
-| **整理** | 完整模式采集器为网页截图，调用你配置的 Qwen 服务撰写中文简介、推荐分类，先保存为私有草稿。 |
-| **审核** | 管理员检查截图和文字，决定哪些资源公开。重复链接自动合并，失败任务可以单独重试。 |
-| **找回** | 在电脑或手机上搜索名称、简介、分类和标签。一次查全部公开资源，可组合筛选用途与形态，按最近收录、名称或 Stars 排序。 |
+| **整理** | 采集器获取网页截图或仓库项目图，由配置的模型生成名称、中文简介、分类和标签。成功后自动展示在资源库。 |
+| **管理** | 在后台修改文字、调整分类或设为私有。重复收藏不改变可见性，失败任务可以单独重试。 |
+| **找回** | [全部资源](https://toolstack.learnbox.cc/)支持全量搜索。[网站收藏](https://toolstack.learnbox.cc/#sites)按用途与形态筛选，[GitHub Stars](https://toolstack.learnbox.cc/#stars)单独展示自动同步的项目，可按星标数排序。 |
 
 <p align="center">
   <img src="docs/images/extension.png" width="62%" alt="扩展选项显示本机采集器已连接、待发送数量和当前绑定的快捷键">
@@ -33,9 +33,11 @@
 
 ## 换一台 Windows 电脑
 
+**一套站点，多台电脑。** 站点约每小时检查一次已绑定账号最近的 500 个公开 GitHub Stars。关机期间，新项目可以先进入共享队列。任意一台已授权的完整模式电脑上线后，就能接手配图、AI 分类和自动发布。
+
 **只浏览，打开网站即可。要收藏，安装包已带采集器和浏览器扩展。** 日常使用无需启动 Codex。已有站点的管理员可以给新电脑单独授权，原电脑的密钥和配置留在原机。
 
-1. **下载并全部解压** [ToolStack-Windows.zip](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip)，双击 `Install.cmd`。旧电脑准备停用就选 **1 完整模式**。已有其他电脑持续处理任务，可选 **2 轻量模式**，只提交链接。
+1. **下载并全部解压** [ToolStack-Windows.zip](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip)，双击 `Install.cmd`。首次安装按回车选 **1 完整模式**，换掉旧电脑也能独立处理。已有其他电脑持续处理任务，可选 **2 轻量模式**，只提交链接。
 2. **连接设备**。向导提示时，请管理员在[采集设备](https://toolstack.learnbox.cc/admin#devices)填写新电脑的名字，生成一次性授权码。把码粘贴到向导。完整模式还需要在本机填写模型接口和密钥。
 3. **加载扩展**。在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展程序」，选中向导打开的安装目录下的 `extension` 文件夹。扩展会自动配对。保持采集器窗口开启，找一个公开网页试试。
 
@@ -47,7 +49,7 @@
 %LOCALAPPDATA%\ToolStack\Windows\extension
 ```
 
-**重新开机后**，双击安装目录的 `start.cmd`，或在安装时选择登录自启。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
+**登录自启** 提示出现时，回车确认或输入 N 跳过。启用后登录 Windows 即最小化启动，未启用时双击安装目录的 `start.cmd`。升级会沿用已有采集模式。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
 
 [查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [让 Codex 帮忙安装](collector/README.md#用-codex-帮忙安装可选)
 

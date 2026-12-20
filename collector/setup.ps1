@@ -45,7 +45,7 @@ Write-Host "站点 $Site"
 if (!$Mode) {
     Write-Host '1  完整模式    收藏、截图和 Qwen 简介，需要模型接口与密钥'
     Write-Host '2  轻量模式    只收藏链接，由其他已开启的完整模式电脑处理'
-    $default = if ($device.mode -eq 'Full') { '1' } else { '2' }
+    $default = if ($device.mode -eq 'Lite') { '2' } else { '1' }
     do { $choice = Read-Host "选择模式 [默认 $default]" } until ($choice -in '','1','2')
     $Mode = if (($choice ? $choice : $default) -eq '1') { 'Full' } else { 'Lite' }
 }
@@ -78,7 +78,7 @@ if ($Mode -eq 'Full') {
     if ($LASTEXITCODE) { throw 'Chromium 安装失败，请检查网络后重试，或选择轻量模式。' }
     if ($ConfigureModel -or !(Test-Path -LiteralPath $modelPath)) {
         Write-Host '仅在本机保存模型配置。填写兼容 OpenAI 的服务地址，通常以 /v1 结尾。'
-        $base = Get-ToolStackEndpoint (Read-Host 'Qwen 接口地址').Trim()
+        $base = (Get-ToolStackEndpoint (Read-Host 'Qwen 接口地址').Trim()) -replace '/models$',''
         $apiKey = Read-Host "输入 $(([uri]$base).Host) 的模型密钥" -MaskInput
         if (!$apiKey) { throw '缺少模型密钥。' }
         $names = @()
@@ -89,7 +89,8 @@ if ($Mode -eq 'Full') {
             if ([int]$_.Exception.Response.StatusCode -in 401,403) { throw '模型服务拒绝密钥，请核对后重试。' }
             Write-Host '服务未返回模型列表，可手动填写模型名。'
         }
-        $preferred = $names | Where-Object { $_ -match 'qwen' } | Select-Object -First 1
+        $preferred = $names | Where-Object { $_ -match 'qwen[-_ .]?4(?!\d)' } | Select-Object -First 1
+        if (!$preferred) { $preferred = $names | Where-Object { $_ -match 'qwen' } | Select-Object -First 1 }
         if (!$preferred -and $names.Count) { $preferred = $names[0] }
         if ($names.Count) { Write-Host ($names -join '  /  ') }
         $model = (Read-Host "模型名 [默认 $preferred]").Trim()
@@ -135,15 +136,15 @@ Write-Host $extension -ForegroundColor Green
 Write-Host '已经加载过同一目录时，点击扩展卡片的“重新加载”。'
 if (!$NoStart) {
     $shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'ToolStack Windows.lnk'
-    if (!(Test-Path -LiteralPath $shortcut) -and (Read-Host '登录 Windows 时自动启动采集器，窗口最小化？[y/N]') -eq 'y') {
+    $existing = Test-Path -LiteralPath $shortcut
+    if (!$existing) {
+        do { $auto = (Read-Host '登录 Windows 后最小化启动采集器？回车确认，输入 N 跳过 [Y/n]').Trim() } until ($auto -in '','y','n')
+    }
+    if ($existing -or $auto -ne 'n') {
         try {
-            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-            $link.TargetPath = Join-Path $InstallRoot 'start.cmd'
-            $link.WorkingDirectory = $InstallRoot
-            $link.WindowStyle = 7
-            $link.Save()
-            Write-Host '已添加登录启动快捷方式。可在 shell:startup 中移除 ToolStack Windows。'
-        } catch { Write-Host '未能添加自启动快捷方式，可手动启动。' }
+            Set-ToolStackStartup $InstallRoot
+            Write-Host '已核对登录启动项。可在 shell:startup 中移除 ToolStack Windows。'
+        } catch { Write-Warning "未能设置登录启动，可手动启动。$($_.Exception.Message)" }
     }
     Write-Host '以后需要手动启动时，双击安装目录中的 start.cmd。'
     Invoke-Item -LiteralPath $InstallRoot

@@ -76,6 +76,27 @@ function sharedCatalog({url, key, email, password, reviewerToken}) {
   }
   return {
     signIn,
+    async syncStars(login, read) {
+      try {
+        const lease = await rpc('claim_stars', {p_login:login});
+        if (lease.status === 'idle') return lease;
+        if (lease.status !== 'claimed' || !lease.token) throw new Error('无法领取 Stars 同步，请核对绑定账号');
+        // 与 Windows 共用占用锁和去重逻辑。分页失败时不提交前几页。
+        const batch = {p_token:lease.token, p_interval:60, p_items:null, p_retry_seconds:null};
+        try {
+          batch.p_items = await read(login);
+        } catch (error) {
+          batch.p_retry_seconds = error.retry ?? null;
+          await rpc('finish_stars', batch);
+          throw error;
+        }
+        const result = await rpc('finish_stars', batch);
+        if (result?.status !== 'completed') throw new Error('Stars 提交未完成');
+        return result;
+      } finally {
+        if (session) await request('/auth/v1/logout?scope=local', {}, session.token).catch(() => {});
+      }
+    },
     devices: () => rpc('devices', {}),
     async manageDevice(input) {
       if (input?.operation === 'disable') {

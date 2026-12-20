@@ -1,4 +1,5 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from http.client import IncompleteRead
 import io
 import json
 from pathlib import Path
@@ -10,10 +11,10 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from processor import sync_stars
+from processor import process_one, sync_stars
 from stars import GitHubStars
 from receiver import extension_origin, make_server, read_config, setup
-from shared_queue import SharedQueue
+from shared_queue import QueueUnavailable, SharedQueue
 
 
 class FakeSupabase:
@@ -38,6 +39,50 @@ class FakeSupabase:
 
 
 class SharedQueueTest(unittest.TestCase):
+    def test_incomplete_rpc_keeps_queue_recoverable(self):
+        queue = SharedQueue("https://project.test", "sb_publishable_synthetic", "desktop@test.example", "synthetic")
+        queue.opener = Mock()
+        queue.opener.open.side_effect = IncompleteRead(b'{"status":')
+        with self.assertRaises(QueueUnavailable) as caught:
+            queue.rpc("toolstack_collection_taxonomy", {})
+        self.assertIsInstance(caught.exception.__cause__, IncompleteRead)
+        queue.opener.open.assert_called_once()
+
+    def assert_model_failure(self, error):
+        queue = Mock()
+        queue.claim.return_value = {"jobId":1, "leaseToken":"test", "url":"https://example.org"}
+        queue.begin_analysis.return_value = queue.fail.return_value = True
+        capture = Mock(return_value=("网页", "正文", bytes.fromhex("ffd8ff010203ffd9")))
+        analyze = Mock(side_effect=error)
+        with redirect_stderr(io.StringIO()) as output:
+            self.assertEqual(process_one(queue, capture, analyze), "model_failed")
+        analyze.assert_called_once()
+        queue.fail.assert_called_once_with(1, "test", "model_failed")
+        queue.complete_draft.assert_not_called()
+        return output.getvalue()
+
+    def test_incomplete_model_reply_does_not_replay_analysis(self):
+        self.assert_model_failure(IncompleteRead(b'{"choices":'))
+
+    def test_incomplete_stars_does_not_import_partial_list(self):
+        stars = GitHubStars("fixture", 3, 60)
+        stars.opener = Mock()
+        stars.opener.open.side_effect = IncompleteRead(b'[{"id":1}')
+        queue = Mock()
+        queue.rpc.side_effect = [{"status":"claimed", "token":"test"}, {"status":"failed"}]
+        self.assertEqual(stars.sync(queue)["status"], "failed")
+        self.assertIsNone(queue.rpc.call_args.args[1]["p_items"])
+
+    def test_model_error_reports_only_known_cause(self):
+        for body, is_oom in [(b'{"error":{"type":"out_of_memory","message":"private"}}', True),
+                             (b'{"error":"private"}', False), (b'private', False)]:
+            with self.subTest(body=body):
+                error = HTTPError("https://model.test", 503, "private", {}, io.BytesIO(body))
+                output = self.assert_model_failure(error)
+                self.assertIn("HTTP 503", output)
+                self.assertEqual("内存不足" in output, is_oom)
+                self.assertNotIn("private", output)
+
     def test_receiver_routes_bookmark_to_authenticated_rpc(self):
         queue = SharedQueue("https://project.test", "sb_publishable_synthetic", "desktop@test.example", "synthetic")
         upstream = FakeSupabase()
@@ -84,6 +129,7 @@ class SharedQueueTest(unittest.TestCase):
                 stars = GitHubStars("fixture", 3, 60)
                 stars.opener = Mock()
                 stars.opener.open.side_effect = HTTPError("https://api.github.com", code, "test", headers, None)
+                stars.public_page = Mock(side_effect=ValueError("公开清单不完整"))
                 queue = Mock()
                 queue.rpc.side_effect = [{"status":"claimed","token":"test"}, {"status":"failed"}]
                 output = io.StringIO()

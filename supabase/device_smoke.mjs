@@ -19,6 +19,11 @@ globalThis.Deno = {env:{get:k=>secrets[k]}};
 const native = globalThis.fetch;
 globalThis.fetch = async (url, options) => {
   const req = new Request(url,options);
+  if (config.installerOnly && new URL(req.url).origin==='https://api.github.com') {
+    assert.equal(new URL(req.url).pathname, '/users/fixture/starred');
+    assert.equal(req.headers.has('Authorization'), false);
+    return Response.json([{full_name:'fixture/only',private:false,stargazers_count:42},{private:true}]);
+  }
   assert.equal(new URL(req.url).origin,project);
   const path=req.url.slice(project.length);
   if (path==='/functions/v1/issue-device') return issueDevice(req);
@@ -90,9 +95,18 @@ assert.equal((await rpc('disable_collector',{p_id:old[0].id})).status,403);
 assert.equal((await rpc('register_collector',{p_id:old[0].id,p_name:'禁止'})).status,403);
 assert.equal((await rpc('library_state')).status,403);
 assert.equal((await fetch(project+'/functions/v1/issue-device',{method:'POST',headers,body:'{}'})).status,403);
+if (config.installerOnly) {
+  // 本次只在独立测试库验证 Worker 调度，未启动桌面处理器。
+  env.TOOLSTACK_STARS=JSON.stringify({email:identity.email,password,login:'fixture'});
+  await worker.scheduled({},env);
+  await worker.scheduled({},env);
+  assert.deepEqual(await (await rpc('stars_fallback')).json(),{});
+}
 const device=(await (await call(devices,null,cookie)).json()).find(d=>d.name==='设备联调');
 assert.equal((await call(devices,{operation:'disable',id:device.id},cookie)).status,200);
 assert.equal((await rpc('collection_taxonomy')).status,403);
+assert.equal((await rpc('stars_fallback')).status,403);
+if (config.installerOnly) await assert.rejects(worker.scheduled({},env));
 assert.equal((await rpc('submit_collection',{p_url:'https://example.test/',p_title:'拒绝'})).status,403);
 assert.deepEqual(await (await call(devices,null,cookie)).json(),old);
 assert.equal((await call('/api/admin/logout',{},cookie)).status,200);

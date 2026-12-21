@@ -23,7 +23,7 @@
 | **收藏** | 在 Chrome 或 Edge 点吐司图标，或按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>。还可以同步指定账号最近的公开 GitHub Stars。 |
 | **整理** | 采集器获取网页截图或仓库项目图，由配置的模型生成名称、中文简介、分类和标签。成功后自动展示在资源库。 |
 | **管理** | 在后台修改文字、调整分类或设为私有。重复收藏不改变可见性，失败任务可以单独重试。 |
-| **找回** | [全部资源](https://toolstack.learnbox.cc/)支持全量搜索。[网站收藏](https://toolstack.learnbox.cc/#sites)按用途与形态筛选，[GitHub Stars](https://toolstack.learnbox.cc/#stars)单独展示自动同步的项目，可按星标数排序。 |
+| **找回** | [全部资源](https://toolstack.learnbox.cc/)支持全量搜索。[网站收藏](https://toolstack.learnbox.cc/#sites)和 [GitHub Stars](https://toolstack.learnbox.cc/#stars)各自按用途、形态展开二级分类，可结合关键词筛选。 |
 
 <p align="center">
   <img src="docs/images/extension.png" width="62%" alt="扩展选项显示本机采集器已连接、待发送数量和当前绑定的快捷键">

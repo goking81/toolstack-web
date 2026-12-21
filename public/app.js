@@ -2,17 +2,18 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const measure = new URLSearchParams(location.search).has('measure');
-let route, entries=null, purposes=[], forms=[], preview=false, loading=false, loadFailed=false;
+let route, entries=null, groups={}, preview=false, loading=false, loadFailed=false;
 let query='', purpose='', form='', sort='latest', limit=24, searchVersion=0, source='all';
 const directories = {all:'全部资源', sites:'网站收藏', stars:'GitHub Stars'};
-let sites=[];
 
 function go() {
   ++searchVersion;
   route = location.hash === '#about' ? 'about' : 'library';
-  source = location.hash === '#stars' ? 'stars' : location.hash === '#sites' ? 'sites' : 'all';
+  const [folder,params] = location.hash.split('?');
+  source = folder==='#stars'?'stars':folder==='#sites'?'sites':'all';
+  const filters = new URLSearchParams(params);
   $('#sidebar').hidden = route==='about';
-  query=''; purpose=''; form=''; sort='latest'; limit=24;
+  query=''; purpose=filters.get('purpose')||''; form=filters.get('form')||''; sort='latest'; limit=24;
   renderSidebar();
   renderPage();
   document.querySelectorAll('.topbar nav a').forEach(a => {
@@ -38,14 +39,19 @@ async function loadCatalog() {
     if (text===catalogText) return;
     const catalog = JSON.parse(text);
     const index = TS.index(catalog.resources);
-    sites = index.filter(e=>!e.r.fromStars);
-    purposes = catalog.purposes.filter(v=>sites.some(e=>e.r.purpose===v));
-    forms = catalog.forms.filter(v=>sites.some(e=>e.r.form===v));
+    // 分类跟随站点设置的顺序，按完整目录计数，不受搜索和分页影响。
+    function summarize(list) {
+      function counts(dim, names) {
+        const totals=new Map();
+        for (const {r} of list) totals.set(r[dim],(totals.get(r[dim])||0)+1);
+        return new Map(names.filter(name=>totals.has(name)).map(name=>[name,totals.get(name)]));
+      }
+      return {length:list.length, purposes:counts('purpose',catalog.purposes), forms:counts('form',catalog.forms)};
+    }
+    groups = {all:summarize(index), sites:summarize(index.filter(e=>!e.r.fromStars)), stars:summarize(index.filter(e=>e.r.fromStars))};
     preview = catalog.preview;
     entries = index;
     catalogText = text;
-    if (!purposes.includes(purpose)) purpose='';
-    if (!forms.includes(form)) form='';
   } catch {
     if (entries) return;
     loadFailed=true;
@@ -57,27 +63,46 @@ async function loadCatalog() {
   else renderPage();
 }
 
-const icons=['▦','◈','⌘','▤','♫','✧'];
-function filterGroup(title,values,dim) {
-  const selected = dim==='purpose' ? purpose : form;
-  const all = dim==='purpose' ? '全部用途' : '全部形态';
-  return `<section><div class="aside-label">${title}</div>${['',...values].map((v,i)=>
-    `<button class="side-item" data-dim="${dim}" data-value="${esc(v)}" aria-pressed="${source==='sites'&&selected===v}"><span class="ico" aria-hidden="true">${icons[i%icons.length]}</span>${esc(v||all)}${v?`<small>${sites.filter(e=>e.r[dim]===v).length}</small>`:''}</button>`
-  ).join('')}</section>`;
+function directoryHash() {
+  const filters = new URLSearchParams();
+  if (purpose) filters.set('purpose',purpose);
+  if (form) filters.set('form',form);
+  return '#' + (source==='all'?'library':source) + (filters.size?'?'+filters:'');
 }
+
+function filterGroup(title,dim,values,selected) {
+  const all = dim==='purpose' ? '全部用途' : '全部形态';
+  return `<section aria-label="${title}"><div class="aside-label">${title}</div>
+    ${[['',groups[source].length],...values].map(([name,n])=>
+      `<button class="category-row" data-dim="${dim}" data-value="${esc(name)}" aria-pressed="${selected===name}"><span>${esc(name||all)}</span><small>${n.toLocaleString()}</small></button>`
+    ).join('')}</section>`;
+}
+
 function renderSidebar() {
+  const sidebar=$('#sidebar');
   if (!entries) {
-    $('#sidebar').innerHTML='';
+    sidebar.innerHTML='';
     return;
   }
-  const open = $('#sidebar details')?.open ?? !matchMedia('(max-width:720px)').matches;
-  const counts={all:entries.length,sites:sites.length,stars:entries.length-sites.length};
-  const folderIcons={all:'▦',sites:'▤',stars:'★'};
-  const folders=Object.entries(directories).map(([key,label])=>
-    `<button class="side-item" data-source="${key}" aria-pressed="${source===key}"><span class="ico" aria-hidden="true">${folderIcons[key]}</span>${label}<small>${counts[key].toLocaleString()}</small></button>`
+  const current=groups[source];
+  const {purposes,forms}=current;
+  if (!purposes.has(purpose)) purpose='';
+  if (!forms.has(form)) form='';
+  if (route==='library' && location.hash.includes('?') && location.hash!==directoryHash()) {
+    history.replaceState(null,'',directoryHash());
+  }
+  const prefix = source==='stars'?'项目':source==='sites'?'网站':'资源';
+  const expanded=sidebar.querySelector('.mobile-filter')?.getAttribute('aria-expanded')==='true';
+  const filters = current.length ? `<div class="subdirectory">
+    <button class="mobile-filter" aria-controls="category-list" aria-expanded="${expanded}">${prefix}分类 · ${esc(purpose||'全部用途')} / ${esc(form||'全部形态')}</button>
+    <div class="category-list" id="category-list">${filterGroup(prefix+'用途','purpose',purposes,purpose)}${filterGroup(prefix+'形态','form',forms,form)}</div>
+  </div>` : '';
+  const icons={all:'▦',sites:'▤',stars:'★'};
+  const folders=Object.entries(directories).map(([key,name])=>
+    `<button class="side-item" data-source="${key}" aria-pressed="${source===key}"><span class="ico" aria-hidden="true">${icons[key]}</span>${name}<small>${groups[key].length.toLocaleString()}</small></button>` +
+    (key===source && key!=='all'?filters:'')
   ).join('');
-  $('#sidebar').innerHTML = `<nav class="directories" aria-label="收藏目录">${folders}</nav>
-    ${sites.length?`<details ${open?'open':''}><summary class="mobile-filter">网站分类 · ${esc(purpose||'全部用途')} / ${esc(form||'全部形态')}</summary><div class="filter-content">${filterGroup('网站用途',purposes,'purpose')}${filterGroup('网站形态',forms,'form')}</div></details>`:''}
+  sidebar.innerHTML = `<nav class="directories" aria-label="收藏目录">${folders}${source==='all'?filters:''}</nav>
     <p class="side-note">精心收集，随手找到。<br><span class="dot">●</span> ${entries.length.toLocaleString()} 个公开${preview?'示例':''}资源</p>`;
 }
 function searchBox(){return `<div class="search"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" value="${esc(query)}" aria-label="搜索全部公开资源" placeholder="搜索名称、简介、分类或标签…" autocomplete="off"><button data-action="clear-search" aria-label="清空搜索">×</button></div>`;}
@@ -114,7 +139,7 @@ function updateResults(started) {
     $('#more').replaceChildren();
     return;
   }
-  $('#cards').innerHTML=results.length?results.slice(0,limit).map(r=>`<a class="card" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name)}，新标签打开" title="${esc(r.description)}">${thumb(r)}<h2>${esc(r.name)}</h2><p>${esc(r.description)}</p></a>`).join(''):`<div class="empty"><h3>没有找到匹配的工具</h3><p class="muted">试试更短的关键词，多个词用空格分隔（如：视频 剪辑）；也可清除分类筛选。</p><button data-action="reset-filters">清除全部条件</button></div>`;
+  $('#cards').innerHTML=results.length?results.slice(0,limit).map(r=>`<a class="card" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name)}，新标签打开" title="${esc(r.description)}">${thumb(r)}<h2>${esc(r.name)}</h2><p>${esc(r.description)}</p></a>`).join(''):`<div class="empty"><h3>没有找到匹配的工具</h3><p class="muted">试试更短的关键词，多个词用空格分隔（如：视频 剪辑）；也可清除分类筛选。</p><button data-action="reset-filters">清除筛选和搜索</button></div>`;
   $('#more').innerHTML=`${limit<results.length?'<button data-action="more">加载更多 <span aria-hidden="true">↓</span></button>':''}<p>已显示 ${Math.min(limit,results.length)} / ${results.length.toLocaleString()} 项 · ${limit>=results.length?'已全部显示':'每次加载 24 项'}</p>`;
 
   if (measure && started !== undefined) {
@@ -152,7 +177,7 @@ function clearSearch() {
 function selectDirectory(next) {
   source=next;
   limit=24;
-  history.replaceState(null,'',source==='all'?'#library':'#'+source);
+  history.replaceState(null,'',directoryHash());
   renderSidebar();
   updateResults();
 }
@@ -165,23 +190,32 @@ document.addEventListener('click', event => {
   }
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.matches('.mobile-filter')) {
+    button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'));
+    return;
+  }
   if (button.dataset.source) {
     purpose = form = '';
     selectDirectory(button.dataset.source);
     $('#sidebar [data-source="'+source+'"]').focus();
+    window.scrollTo(0,0);
   } else if (button.dataset.dim) {
     const {dim, value} = button.dataset;
     if (dim === 'purpose') purpose = value;
     else form = value;
-    selectDirectory('sites');
-    const next = [...document.querySelectorAll('#sidebar [data-dim]')].find(b => b.dataset.dim === dim && b.dataset.value === value);
-    (next?.getClientRects().length ? next : $('#search'))?.focus();
+    selectDirectory(source);
+    const mobile=$('.mobile-filter');
+    if (mobile) mobile.setAttribute('aria-expanded','false');
+    const active=$('.category-row[data-dim="'+dim+'"][aria-pressed="true"]');
+    const target = active?.getClientRects().length ? active : mobile;
+    (button.closest('.chip') ? $('#search') : target||$('#search')).focus({preventScroll:true});
+    window.scrollTo(0,0);
   } else if (button.dataset.action === 'clear-search') {
     clearSearch();
   } else if (button.dataset.action === 'reset-filters') {
     purpose = form = '';
     query = $('#search').value = '';
-    selectDirectory('all');
+    selectDirectory(source);
     $('#search').focus();
   } else if (button.dataset.action === 'more') {
     const firstNew = limit;

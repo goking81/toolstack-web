@@ -143,6 +143,7 @@ function editResource(existing, shared=false) {
     ${Number.isSafeInteger(r.revision)?`data-revision="${r.revision}"`:''} ${shared?'data-shared-review':''}>
     <div class="drawer-head"><h2 id="drawer-title">${existing?'编辑资源':'添加资源'}</h2><button type="button" data-action="close" aria-label="关闭编辑抽屉">×</button></div>
     ${r.screenshot?`<div class="drawer-preview"><div class="thumb"><img src="${esc(r.screenshot)}" alt="资源截图"></div></div>`:''}
+    ${state.shared && r.public && Number.isSafeInteger(r.revision) ? '<div><button type="button" data-action="refresh-preview">重新截图</button> <small role="status">只更新已保存网址的图片，保留简介和分类。</small></div>':''}
     <label class="field">资源名称<input name="name" value="${esc(r.name)}" required maxlength="100" autofocus></label>
     <label class="field">资源链接<input name="url" type="url" value="${esc(r.url)}" required maxlength="2048" ${shared?'readonly':''}>${shared?'':'<small>变更链接会清除原截图。</small>'}</label>
     <label class="field">一句话中文简介<textarea name="description" required maxlength="160">${esc(r.description)}</textarea></label>
@@ -405,6 +406,33 @@ document.addEventListener('click', async event => {
   const b=event.target.closest('button');
   if (!b || busy) return;
   const d=b.dataset;
+  if (d.action==='refresh-preview') {
+    const form=b.form, hint=b.nextElementSibling;
+    if (form.elements.url.value!==form.elements.url.defaultValue) {
+      hint.textContent='请先保存修改后的链接。';
+      return;
+    }
+    const input={action:'refreshPreview',id:Number(form.dataset.id),revision:Number(form.dataset.revision)};
+    b.disabled=true;
+    try {
+      await request('actions',input);
+      hint.textContent='已排队，请保持一台新版完整模式采集器在线。';
+      for (let i=0;i<36;i++) {
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        if (!form.isConnected || !form.closest('dialog')?.open) return;
+        const {preview}=await request('actions',{...input,check:true});
+        if (preview==='pending') continue;
+        if (preview!=='done') throw new Error('未能补图，原图已保留。');
+        const img=form.querySelector('.drawer-preview img');
+        if (img) img.src=img.src.split('?')[0]+'?v='+Date.now();
+        hint.textContent='截图已更新。';
+        return;
+      }
+      hint.textContent='仍在排队，请检查采集器后稍后重新打开。';
+    } catch(error) { hint.textContent=error.message; }
+    finally { b.disabled=false; }
+    return;
+  }
   if (d.action==='retry') return start();
   if (d.action==='logout') {
     try { await request('logout',{}); loginView(true); }

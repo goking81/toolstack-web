@@ -4,6 +4,8 @@
 
 ## GitHub Stars 跨设备补同步
 
+[独立补图](migrations/20261221122051_toolstack_refresh_preview.sql)由管理员对公开资源发起。新版完整模式设备空闲时领取，按版本和设备令牌核对后换图。旧截图在成功前保留，不重新生成简介。
+
 按文件名顺序应用 migrations 下全部迁移，包括 [Stars 补同步](migrations/20261220034020_toolstack_stars_fallback.sql)。新 RPC 仅允许已登记且启用的采集设备读取逾期同步的账号。云端和桌面均须再次取得原有占用锁才能入队。见[站点配置与验收](../DEVELOPMENT.md#云端-stars)。
 
 ## 数据库行为

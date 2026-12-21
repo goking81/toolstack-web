@@ -181,6 +181,7 @@ def main(argv=None, stop=None):
             return choices
 
         reconnecting = False
+        next_preview = 0
         next_stars = 0
         wait = stop.wait if stop else time.sleep
         while not stop or not stop.is_set():
@@ -203,6 +204,9 @@ def main(argv=None, stop=None):
                 if not args.watch:
                     return 0 if result in ("empty", "completed") else 1
                 if result == "empty":
+                    if time.monotonic() >= next_preview and not (stop and stop.is_set()):
+                        next_preview = time.monotonic() + 30
+                        refresh_preview(queue)
                     wait(5)
             except QueueUnavailable:
                 if not args.watch:
@@ -216,6 +220,24 @@ def main(argv=None, stop=None):
     except (QueueUnavailable, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1
+
+
+def refresh_preview(queue):
+    # 旧站点没有补图接口时，正常收藏继续工作。补图不触发模型或发布状态变更。
+    try:
+        task = queue.rpc("toolstack_refresh_preview", {"op": "claim"})
+        if not task:
+            return
+        try:
+            _, _, jpeg = capture_isolated(task["url"])
+            image = base64.b64encode(jpeg).decode("ascii")
+        except CaptureError:
+            image = None
+        ok = queue.rpc("toolstack_refresh_preview", {
+            "op": "finish", "item": task["jobId"], "ticket": task["token"], "image": image})
+        print("已更新资源截图。" if ok else "补图未完成，保留原图。")
+    except QueueUnavailable:
+        return
 
 
 def sync_overdue_stars(queue):

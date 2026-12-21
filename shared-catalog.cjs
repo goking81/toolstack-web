@@ -176,6 +176,15 @@ function sharedCatalog({url, key, email, password, reviewerToken}) {
         }
         return;
       }
+      if (input.action === 'refreshPreview') {
+        if (!Number.isSafeInteger(input.id) || input.id < 1 || !Number.isSafeInteger(input.revision) || input.revision < 0)
+          invalid('资源编号或版本无效。');
+        const params={item:input.id,ver:input.revision};
+        if (input.check === true) return {preview:await rpc('refresh_preview',{...params,op:'status'})};
+        if (!await rpc('refresh_preview',{...params,op:'request'}))
+          invalid('无法补图，请检查资源是否已修改、被屏蔽或正在排队。',409);
+        return;
+      }
       if (input.action === 'sharedRetry') {
         if (!Number.isSafeInteger(input.id) || input.id < 1) invalid('采集任务编号无效。');
         if (!Number.isSafeInteger(input.retries) || input.retries < 0) invalid('任务重试状态无效。');

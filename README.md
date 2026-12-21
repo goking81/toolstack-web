@@ -49,6 +49,8 @@
 %LOCALAPPDATA%\ToolStack\Windows\extension
 ```
 
+**重新截图** 在后台「资源管理 → 编辑」中，已公开的收藏可以单独补图。保持一台 v0.4.2 或更新版本的完整模式采集器在线。补图失败保留原图，名称、简介和分类保持不变。
+
 **登录自启** 提示出现时，回车确认或输入 N 跳过。启用后登录 Windows 即在系统托盘运行，右键吐司图标可退出，未启用时双击安装目录的 `start.cmd`。升级会沿用已有采集模式。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
 
 [查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [让 Codex 帮忙安装](collector/README.md#用-codex-帮忙安装可选)

@@ -115,7 +115,7 @@ function createCatalogServer(db, {adminPassword, shared, publicOrigin} = {}) {
           if (!auth.valid(req)) invalid('登录已失效。', 401);
           if (shared) {
             if (!input || typeof input !== 'object' || Array.isArray(input)) invalid('请求格式无效。');
-            await shared.mutate(input);
+            return json(200, {ok:true,...await shared.mutate(input)});
           } else store.mutate(input);
           return json(200, {ok:true});
         }

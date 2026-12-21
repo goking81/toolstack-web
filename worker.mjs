@@ -81,8 +81,8 @@ async function route(req, env) {
     if (path === '/api/admin/actions' && !read) {
       const input = await body();
       if (!input || typeof input !== 'object' || Array.isArray(input)) invalid('请求格式无效。');
-      await db.mutate(input);
-      return Response.json({ok:true});
+      const result = await db.mutate(input);
+      return Response.json({ok:true,...result});
     }
   }
   if (shot && read) {

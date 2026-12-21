@@ -1,4 +1,4 @@
-"""为收藏链接生成静态预览。渲染进程只接收待采集的 URL。"""
+"""为收藏链接生成隔离预览。渲染进程只接收待采集的 URL。"""
 import base64
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -183,9 +183,24 @@ def github_cover(page, document, deadline, fetch=fetch_public):
             width, height = page.locator("img").evaluate("img => [img.naturalWidth,img.naturalHeight]", timeout=1500)
             if min(width,height) < 128 or max(width,height) < 240 or not .45 <= width/height <= 4:
                 continue
+            # 透明白色标志会消失在浅色底上。只对低对比度的透明图切换底色。
+            page.locator("img").evaluate("""img => {
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img, 0, 0, 64, 64);
+                const pixels = ctx.getImageData(0,0,64,64).data;
+                let clear=0, ink=0, dark=0;
+                for (let i=0; i<pixels.length; i+=4) {
+                    if (pixels[i+3]<32) clear++;
+                    else {
+                        ink++;
+                        if (Math.min(pixels[i],pixels[i+1],pixels[i+2])<210) dark++;
+                    }
+                }
+                if (clear>400 && ink>10 && dark<ink*.05) document.body.style.background='#243449';
+            }""")
             for quality in (82, 54):
                 jpeg = page.screenshot(type="jpeg", quality=quality, animations="disabled", timeout=3000)
-                if 8 <= len(jpeg) <= MAX_IMAGE:
+                if 8 <= len(jpeg) <= MAX_IMAGE and visible_preview(page, jpeg):
                     # GitHub 的公开 README 附件也可能带短期签名，只记录无参数的来源。
                     return jpeg, url.split("?")[0], images.ranks[url]
         except (CaptureError, Error, OSError, ValueError, HTTPException):
@@ -193,12 +208,88 @@ def github_cover(page, document, deadline, fetch=fetch_public):
     return None
 
 
+def render_shell(browser, document, fetch, deadline):
+    """空壳页只放行同源脚本与只读数据，浏览器自身仍禁止直接联网。"""
+    origin = urlsplit(document.url)[:2]
+    context = browser.new_context(viewport={"width": 1280, "height": 720},
+                                  service_workers="block", accept_downloads=False)
+    context.route_web_socket("**/*", lambda ws: ws.close())
+    page = context.new_page()
+    pending, budget, count = True, 12 * 1024 * 1024, 48
+    types = {**ASSET_TYPES, "script": ("application/javascript", "text/javascript", "application/x-javascript"),
+             "fetch": ("application/json",), "xhr": ("application/json",)}
+    policy = ("default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; "
+              "img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'; worker-src 'none'")
+
+    def load(route):
+        nonlocal pending, budget, count
+        req = route.request
+        if pending and req.is_navigation_request():
+            pending = False
+            return route.fulfill(content_type=document.content_type, body=document.body,
+                                 headers={"Content-Security-Policy": policy})
+        allowed = types.get(req.resource_type)
+        if (not allowed or req.method != "GET" or urlsplit(req.url)[:2] != origin
+                or count <= 0 or budget <= 0 or time.monotonic() >= deadline):
+            return route.abort()
+        count -= 1
+        try:
+            asset = fetch(req.url, deadline)
+            if (urlsplit(asset.url)[:2] == origin and len(asset.body) <= budget
+                    and mime(asset).startswith(allowed)):
+                budget -= len(asset.body)
+                return route.fulfill(content_type=asset.content_type, body=asset.body)
+        except (CaptureError, OSError, ValueError, HTTPException):
+            pass
+        route.abort()
+
+    context.route("**/*", load)
+    page.goto(document.url, wait_until="domcontentloaded", timeout=25000)
+    page.wait_for_function("""() => {
+        const root = document.querySelector('main, #app, #root, #__next') || document.body;
+        const text = root.innerText.trim();
+        return (text.length > 20 || root.querySelector('canvas, img')) &&
+            !root.querySelector('[aria-busy="true"]') &&
+            !/^(loading|正在加载|正在读取)/i.test(text);
+    }""", timeout=9000)
+    page.wait_for_timeout(650)
+    return page
+
+
+def visible_preview(page, jpeg):
+    # 在独立的空白页解码，忽略最上方导航栏，检查正文区域是否有足够的明暗变化。
+    data = base64.b64encode(jpeg).decode("ascii")
+    return page.evaluate("""async data => {
+        const image = new Image();
+        image.src = 'data:image/jpeg;base64,' + data;
+        await image.decode();
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.drawImage(image, 0, 0, 240, 135);
+        const p = ctx.getImageData(0, 0, 240, 135).data;
+        let edges = 0, body = 0;
+        for (let i=4; i<p.length; i+=4) {
+            if (i % 960 && Math.max(...[0,1,2].map(c=>Math.abs(p[i+c]-p[i+c-4]))) > 18) {
+                edges++;
+                if (i >= 960*18) body++;
+            }
+        }
+        return body >= 65 || edges >= 120;
+    }""", data)
+
+
 def capture_page(url, fetch=fetch_public, executable_path=None):
     from playwright.sync_api import Error, sync_playwright
 
     deadline = time.monotonic() + 35
     try:
-        document = fetch(url, deadline)
+        try:
+            document = fetch(url, deadline)
+        except (TimeoutError, ConnectionError, HTTPException):
+            # 只重试主文档的临时传输故障，不重试地址校验失败，也不重复调用模型。
+            if time.monotonic() + 1 >= deadline:
+                raise
+            time.sleep(.5)
+            document = fetch(url, deadline)
         if mime(document) != "text/html" or not document.body:
             raise CaptureError("收藏链接没有可渲染的 HTML。")
 
@@ -207,7 +298,7 @@ def capture_page(url, fetch=fetch_public, executable_path=None):
             browser = playwright.chromium.launch(
                 executable_path=executable_path, chromium_sandbox=True,
                 args=["--proxy-server=http://toolstack-preview.invalid:9", "--proxy-bypass-list=<-loopback>",
-                      "--host-resolver-rules=MAP * ~NOTFOUND", "--disable-background-networking", "--disable-quic"],
+                      "--host-resolver-rules=MAP * ~NOTFOUND", "--disable-background-networking", "--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
                 timeout=12000,
             )
             try:
@@ -251,12 +342,28 @@ def capture_page(url, fetch=fetch_public, executable_path=None):
                     description = summary.get_attribute("content") if summary.count() else ""
                     return title, ((description or "") + "\n" + text).strip()[:4000], cover[0]
                 excerpt = page.locator("body").inner_text(timeout=4000).strip()[:4000]
-                screenshot = page.screenshot(type="jpeg", quality=72, animations="disabled", timeout=8000)
-                if len(screenshot) > MAX_IMAGE:
-                    screenshot = page.screenshot(type="jpeg", quality=40, animations="disabled", timeout=8000)
-                if not 8 <= len(screenshot) <= MAX_IMAGE or not (title or excerpt):
-                    raise CaptureError("没有生成可用的预览。")
-                return title, excerpt, screenshot
+                probe = browser.new_page(service_workers="block")
+                shell = page.locator("main, #app, #root, #__next").evaluate_all(
+                    "nodes => nodes.some(el => !el.innerText.trim() && !el.querySelector('img,canvas,video,svg'))")
+                for attempt in range(2):
+                    if attempt:
+                        context.close()
+                        page = render_shell(browser, document, fetch, deadline)
+                        title = page.title().strip()[:100]
+                        excerpt = page.locator("body").inner_text(timeout=4000).strip()[:4000]
+                    screenshot = page.screenshot(type="jpeg", quality=72, animations="disabled", timeout=8000)
+                    if len(screenshot) > MAX_IMAGE:
+                        screenshot = page.screenshot(type="jpeg", quality=40, animations="disabled", timeout=8000)
+                    if not attempt and shell and len(excerpt) < 150:
+                        if page.locator("script[src]").count():
+                            continue
+                        raise CaptureError("主内容尚未显示。")
+                    if (8 <= len(screenshot) <= MAX_IMAGE and (title or excerpt)
+                            and visible_preview(probe, screenshot)):
+                        return title, excerpt, screenshot
+                    if not page.locator("script[src]").count():
+                        break
+                raise CaptureError("正文区域空白或没有生成可用的预览。")
             finally:
                 browser.close()
     except (Error, OSError, ValueError, HTTPException) as error:

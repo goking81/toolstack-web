@@ -278,7 +278,7 @@ def run(processor=False, review=False, stars=False, scale=False, installer_only=
                          "20261201035255_toolstack_shared_library.sql", "20261212055310_toolstack_scoped_stars_and_settings.sql",
                          "20261212180000_toolstack_device_setup.sql", "20261217023322_toolstack_auto_publish_collections.sql",
                          "20261217080443_toolstack_github_collection_sources.sql", "20261217081235_toolstack_github_previews.sql",
-                         "20261220034020_toolstack_stars_fallback.sql"):
+                         "20261220034020_toolstack_stars_fallback.sql", "20261221122051_toolstack_refresh_preview.sql"):
                 migration = ROOT / "supabase/migrations" / name
                 sql("begin;\n" + migration.read_text(encoding="utf-8") + "\ncommit;")
         labels = ("a", "b", "unregistered", "reviewer") if review else ("a", "b", "unregistered")
@@ -371,6 +371,24 @@ def run(processor=False, review=False, stars=False, scale=False, installer_only=
         assert not clients[winner].finish(old["jobId"],old["leaseToken"],True)
         if processor:
             verify_processor(clients[1-winner], clients[winner], old, new, sql)
+            if review:
+                call = "toolstack_refresh_preview"
+                params = {"item": new["jobId"], "ver": 0}
+                assert clients[3].rpc(call, dict(params, op="request"))
+                assert not clients[3].rpc(call, dict(params, op="request"))
+                task = clients[0].rpc(call, {"op":"claim"})
+                assert task["url"] == new["url"] and not clients[1].rpc(call, {"op":"claim"})
+                assert clients[3].rpc(call, dict(params, op="status")) == "pending"
+                result = {"op":"finish", "item":new["jobId"], "ticket":task["token"],
+                          "image":sql("select replace(encode(screenshot_jpeg,'base64'),chr(10),'') from toolstack_private.collection_drafts;")}
+                assert not clients[1].rpc(call, result)
+                assert not clients[0].rpc(call, dict(result, image=None))
+                assert not clients[0].rpc(call, result)
+                sql("update toolstack_private.preview_requests set due=now();")
+                result["ticket"] = clients[1].rpc(call, {"op":"claim"})["token"]
+                assert clients[1].rpc(call, result) and not clients[1].rpc(call, result)
+                assert clients[3].rpc(call, dict(params, op="status")) == "done"
+                print("PASS: 补图排队、跨设备隔离、失败保留原图、重试和防止重复提交。")
         else:
             assert clients[1-winner].finish(new["jobId"],new["leaseToken"],True)
         assert sql("select state from toolstack_private.collection_jobs;")=="completed"
@@ -516,7 +534,14 @@ def verify_review(stack, tmp, url, cert, publishable, reviewer, clients, sql, jo
             expect(drawer).to_be_visible()
             expect(drawer.get_by_label("资源名称")).to_be_focused()
             expect(drawer.get_by_role("img", name="资源截图")).to_be_visible()
-            assert admin.request.get(private_shot).body().startswith(bytes.fromhex("ffd8ff"))
+            original = admin.request.get(private_shot).body()
+            assert original.startswith(bytes.fromhex("ffd8ff"))
+            drawer.get_by_role("button", name="重新截图").click()
+            expect(drawer.get_by_text("已排队", exact=False)).to_be_visible()
+            job = clients[0].rpc("toolstack_refresh_preview", {"op":"claim"})
+            assert clients[0].rpc("toolstack_refresh_preview", {"op":"finish", "item":job["jobId"],
+                "ticket":job["token"], "image":base64.b64encode(original).decode()})
+            expect(drawer.get_by_text("截图已更新。")).to_be_visible(timeout=10000)
             admin.keyboard.press("Escape")
             expect(review).to_be_focused()
             review.press("Enter")

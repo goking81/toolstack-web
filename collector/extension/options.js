@@ -12,7 +12,7 @@ async function request(action,key) {
     display(value.connected,value.connected?'本机采集器已连接':value.paired?'已配对，采集器未连接':'等待连接本机采集器');
     $('#pending').textContent='待发送 '+value.pending+' 项';
     $('#hint').textContent=value.connected?'打开想收藏的网页，点击工具栏的吐司图标。':
-      '请双击安装目录里的 start.cmd，保持窗口开启，再点击「重新连接并发送」。';
+      '请双击安装目录里的 start.cmd，确认系统托盘出现吐司图标，再点击「重新连接并发送」。';
     $('#last').textContent=value.message && value.message!=='采集器已连接。'?'上次操作 · '+value.message:'';
     if (value.connected && action==='pair') $('details').open=false;
   } catch { display(false,'无法读取采集状态，请重新打开扩展设置。'); }
@@ -32,13 +32,17 @@ async function showShortcut() {
   const key=commands.find(c=>c.name==='collect')?.shortcut;
   const keys=$('#keys');
   keys.replaceChildren();
-  for (const text of (key || 'Alt+Shift+Z').split('+')) {
+  if (!key) {
+    $('#binding').textContent='快捷键未绑定。点「设置快捷键」，在「收藏当前页面到 ToolStack 土司」一行按 Alt+Shift+Z。若冲突，可改用 Ctrl+Shift+Y。';
+    return;
+  }
+  for (const text of key.split('+')) {
     if (keys.childElementCount) keys.append(' + ');
     const kbd=document.createElement('kbd');
     kbd.textContent=text;
     keys.append(kbd);
   }
-  $('#binding').textContent=key?'收藏当前网页':'推荐组合 · 尚未绑定';
+  $('#binding').textContent='收藏当前网页';
 }
 $('#shortcuts').addEventListener('click',async()=>{
   const browser=navigator.userAgent.includes('Edg/')?'edge':'chrome';

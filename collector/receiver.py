@@ -11,6 +11,7 @@ import re
 import secrets
 import sqlite3
 import time
+import sys
 import threading
 from urllib.parse import urlsplit, urlunsplit
 from http.client import HTTPConnection
@@ -259,6 +260,7 @@ def main():
     parser = argparse.ArgumentParser(description="ToolStack Windows 本机采集")
     parser.add_argument("action", choices=("setup", "serve", "check", "verify"))
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--tray", action="store_true", help="托盘退出后停止接收")
     parser.add_argument("--process", action="store_true", help="收件时同时处理共享任务")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--db", type=Path)
@@ -275,17 +277,27 @@ def main():
             if args.action == "serve":
                 with make_server(config) as server:
                     print(f"ToolStack 本机采集器已启动：http://{ADDRESS}:{PORT}/health", flush=True)
-                    if not args.process:
-                        server.serve_forever()
-                    elif config.get("mode") == "shared":
-                        from processor import main as process
-                        threading.Thread(target=server.serve_forever, daemon=True).start()
-                        try:
-                            raise SystemExit(process(["--watch"]))
-                        finally:
-                            server.shutdown()
-                    else:
+                    if not args.process and not args.tray:
+                        return server.serve_forever()
+                    if args.process and config.get("mode") != "shared":
                         raise ValueError("本机模式不支持共享处理")
+                    stop = threading.Event()
+                    if args.tray:
+                        # 托盘退出或意外关闭时，输入管道断开，等当前任务完成后退出。
+                        def watch_tray():
+                            try:
+                                sys.stdin.readline()
+                            finally:
+                                stop.set()
+                        threading.Thread(target=watch_tray, daemon=True).start()
+                    threading.Thread(target=server.serve_forever, daemon=True).start()
+                    try:
+                        if args.process:
+                            from processor import main as process
+                            raise SystemExit(process(["--watch"], stop=stop))
+                        stop.wait()
+                    finally:
+                        server.shutdown()
             else:
                 if config.get("mode") == "shared":
                     choices = SharedQueue.from_environment().rpc("toolstack_collection_taxonomy", {})

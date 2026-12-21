@@ -43,7 +43,7 @@ $collector = Join-Path $dir 'collector'
 
 ## 维护
 
-- 日常双击安装目录的 `start.cmd`。升级前核对浏览器配置和扩展实际路径，记下待发送数，联网后先重试待传。保留原扩展和数据，只在目标采集器的原窗口按 Ctrl+C 停止。更新使用新版包里的 `update.ps1 -InstallRoot <原安装目录>`，再重载扩展、重启采集器、核对待发送数。缺少 `device.dpapi` 的旧共享安装仍用原来的启动方式和账号。新版切换模式可重跑向导，用 `-ConfigureModel` 更新模型，用 `-Reauthorize` 重新授权。
+- 日常双击安装目录的 `start.cmd`。升级前核对浏览器配置和扩展实际路径，记下待发送数，联网后先重试待传。保留原扩展和数据，右键系统托盘的吐司图标退出采集器，旧版在原窗口按 Ctrl+C 停止。更新使用新版包里的 `update.ps1 -InstallRoot <原安装目录>`，再重载扩展、重启采集器、核对待发送数。缺少 `device.dpapi` 的旧共享安装仍用原来的启动方式和账号。新版切换模式可重跑向导，用 `-ConfigureModel` 更新模型，用 `-Reauthorize` 重新授权。
 - 快捷键无响应时，在普通公开网页对比点击图标和按键。仅按键失败时核对 `chrome://extensions/shortcuts` 或 `edge://extensions/shortcuts` 的「收藏当前页面到 ToolStack 土司」一行，排查快捷键冲突。两者都失败时核对连接和配对。
 - 采集器离线时保留待传记录，恢复后点「重新连接并发送」。先排查登录、端口和配对，再查共享队列是否有完整模式电脑在线。站点已绑定 GitHub Stars 时，完整模式自动补同步，无需再次登记云端设备。自建站配置见[运行说明](https://github.com/goking81/toolstack-web/blob/main/collector/README.md)。
 - 汇报实际完成的步骤、仍缺少的验证和紧接着要做的事。没有实机结果时不要推断用户已完成安装、快捷键生效或登录自启动成功。

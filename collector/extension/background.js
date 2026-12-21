@@ -107,8 +107,11 @@ async function collect(tab) {
   const url = urlFor(tab?.url);
   if (!url) return report('此页面不能加入土司收藏夹。','!');
   const target = await folder();
+  // 只核对土司目录的直属书签。再次收藏沿用原书签和待传键，仍允许补交。
+  const existing = (await chrome.bookmarks.getChildren(target.id)).find(item=>item.url && urlFor(item.url)===url);
+  if (existing) return queue(existing.id,existing);
   await chrome.bookmarks.create({parentId:target.id,title:String(tab.title || url).slice(0,100),url});
-  // onCreated 是统一的交付入口，快捷键只负责添加书签。
+  // 新书签由 onCreated 统一交付。
 }
 async function schedule() {
   if (!await chrome.alarms.get(wakeup)) await chrome.alarms.create(wakeup,{periodInMinutes:1});

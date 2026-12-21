@@ -138,7 +138,7 @@ if (!$NoStart) {
     $shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'ToolStack Windows.lnk'
     $existing = Test-Path -LiteralPath $shortcut
     if (!$existing) {
-        do { $auto = (Read-Host '登录 Windows 后最小化启动采集器？回车确认，输入 N 跳过 [Y/n]').Trim() } until ($auto -in '','y','n')
+        do { $auto = (Read-Host '登录 Windows 后在系统托盘启动采集器？回车确认，输入 N 跳过 [Y/n]').Trim() } until ($auto -in '','y','n')
     }
     if ($existing -or $auto -ne 'n') {
         try {
@@ -148,6 +148,6 @@ if (!$NoStart) {
     }
     Write-Host '以后需要手动启动时，双击安装目录中的 start.cmd。'
     Invoke-Item -LiteralPath $InstallRoot
-    & (Join-Path $InstallRoot 'start.ps1')
+    & (Join-Path $InstallRoot 'start.ps1') -Background
     exit $LASTEXITCODE
 }

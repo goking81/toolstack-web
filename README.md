@@ -39,7 +39,7 @@
 
 1. **下载并全部解压** [ToolStack-Windows.zip](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip)，双击 `Install.cmd`。首次安装按回车选 **1 完整模式**，换掉旧电脑也能独立处理。已有其他电脑持续处理任务，可选 **2 轻量模式**，只提交链接。
 2. **连接设备**。向导提示时，请管理员在[采集设备](https://toolstack.learnbox.cc/admin#devices)填写新电脑的名字，生成一次性授权码。把码粘贴到向导。完整模式还需要在本机填写模型接口和密钥。
-3. **加载扩展**。在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展程序」，选中向导打开的安装目录下的 `extension` 文件夹。扩展会自动配对。保持采集器窗口开启，找一个公开网页试试。
+3. **加载扩展**。在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展程序」，选中向导打开的安装目录下的 `extension` 文件夹。扩展会自动配对。确认系统托盘出现吐司图标，找一个公开网页试试。
 
 [![采集设备页，可生成一次性授权码，也能单独停用旧电脑](docs/images/devices.png)](https://toolstack.learnbox.cc/admin#devices)
 
@@ -49,7 +49,7 @@
 %LOCALAPPDATA%\ToolStack\Windows\extension
 ```
 
-**登录自启** 提示出现时，回车确认或输入 N 跳过。启用后登录 Windows 即最小化启动，未启用时双击安装目录的 `start.cmd`。升级会沿用已有采集模式。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
+**登录自启** 提示出现时，回车确认或输入 N 跳过。启用后登录 Windows 即在系统托盘运行，右键吐司图标可退出，未启用时双击安装目录的 `start.cmd`。升级会沿用已有采集模式。若按键没有反应，先点工具栏的吐司图标，再到扩展选项检查「设置快捷键」。
 
 [查看安装、升级和故障排查](collector/README.md) · [下载校验文件](https://github.com/goking81/toolstack-web/releases/latest/download/ToolStack-Windows.zip.sha256) · [让 Codex 帮忙安装](collector/README.md#用-codex-帮忙安装可选)
 

@@ -6,6 +6,15 @@ const {DatabaseSync} = require('node:sqlite');
 const {createCatalogServer, seed} = require('./server.cjs');
 const {index, search} = require('./public/search.js');
 
+test('按域名和粘贴的网址查找网站收藏，保持 Stars 隔离', () => {
+  const site={url:'https://www.caojuege.com/',tags:[]};
+  const entries=index([site]);
+  for (const query of ['caojuege.com','https://caojuege.com/']) {
+    assert.deepEqual(search(entries,{source:'sites',query}),[site]);
+    assert.deepEqual(search(entries,{source:'stars',query}),[]);
+  }
+});
+
 test('匿名索引、截图权限与全量搜索', async t => {
   const db = new DatabaseSync(':memory:');
   seed(db);

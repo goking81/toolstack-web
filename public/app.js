@@ -105,7 +105,7 @@ function renderSidebar() {
   sidebar.innerHTML = `<nav class="directories" aria-label="收藏目录">${folders}${source==='all'?filters:''}</nav>
     <p class="side-note">精心收集，随手找到。<br><span class="dot">●</span> ${entries.length.toLocaleString()} 个公开${preview?'示例':''}资源</p>`;
 }
-function searchBox(){return `<div class="search"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" value="${esc(query)}" aria-label="搜索全部公开资源" placeholder="搜索名称、简介、分类或标签…" autocomplete="off"><button data-action="clear-search" aria-label="清空搜索">×</button></div>`;}
+function searchBox(){return `<div class="search"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" value="${esc(query)}" aria-label="搜索全部公开资源" placeholder="搜索名称、网址、简介或标签…" autocomplete="off"><button data-action="clear-search" aria-label="清空搜索">×</button></div>`;}
 function sorts(){return `<select id="sort" aria-label="排序方式">${[['latest','最近收录'],['name','名称 A–Z'],['stars','星标数从高到低']].map(([v,label])=>`<option value="${v}" ${sort===v?'selected':''}>${label}</option>`).join('')}</select>`;}
 function renderPage() {
   const main = $('#main');
@@ -132,7 +132,7 @@ function updateResults(started) {
   const matchMs = performance.now() - begin;
   $('#result-count').textContent=`${source==='all'?'':directories[source]+' · '}${results.length.toLocaleString()} 个资源`;
   $('#search').setAttribute('aria-label',source==='all'?'搜索全部公开资源':'搜索'+directories[source]);
-  $('#search').placeholder = source==='stars' ? '搜索 GitHub Stars 项目…' : source==='sites' ? '搜索网站收藏…' : '搜索名称、简介、分类或标签…';
+  $('#search').placeholder = source==='stars' ? '搜索 GitHub Stars 项目…' : source==='sites' ? '搜索网站名称或网址…' : '搜索名称、网址、简介或标签…';
   $('#chips').innerHTML=[['purpose',purpose],['form',form]].filter(([,v])=>v).map(([d,v])=>`<button class="chip" data-dim="${d}" data-value="" aria-label="移除${esc(v)}筛选">${esc(v)} ×</button>`).join('');
   if (!entries.length) {
     $('#cards').innerHTML='<div class="empty panel"><h3>还没有公开的工具</h3><p class="muted">第一批工具正在整理中，欢迎稍后再来。</p></div>';
@@ -250,9 +250,16 @@ document.addEventListener('error', event => {
 
 window.addEventListener('hashchange', go);
 // 从收藏页或后台切回时同步目录，保留正在输入的搜索词、排序和已加载页数。
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) loadCatalog();
-});
-window.addEventListener('pageshow', event => { if (event.persisted) loadCatalog(); });
+// 截图和生成简介需要时间。刚打开或切回时有限次复查，隐藏后取消。
+let refreshTimers=[];
+function refreshCatalog() {
+  refreshTimers.forEach(clearTimeout);
+  refreshTimers=[];
+  if (document.hidden) return;
+  loadCatalog();
+  if (!measure && route==='library') refreshTimers=[15000,45000].map(ms=>setTimeout(loadCatalog,ms));
+}
+document.addEventListener('visibilitychange', refreshCatalog);
+window.addEventListener('pageshow', event => { if (event.persisted) refreshCatalog(); });
 go();
-loadCatalog();
+refreshCatalog();

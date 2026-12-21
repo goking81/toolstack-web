@@ -28,7 +28,7 @@ function Set-ToolStackStartup([string]$InstallRoot, [string]$StartupFolder = [En
     $link.TargetPath = $target
     $link.WorkingDirectory = $InstallRoot
     $link.WindowStyle = 7
-    $link.Description = 'ToolStack 土司 · 登录后最小化启动采集器'
+    $link.Description = 'ToolStack 土司 · 登录后在系统托盘启动采集器'
     $link.Save()
     $saved = $shell.CreateShortcut($shortcut)
     if ($saved.TargetPath -ne $target -or $saved.WindowStyle -ne 7 -or $saved.WorkingDirectory -ne $InstallRoot) {

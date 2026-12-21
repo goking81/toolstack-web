@@ -33,6 +33,7 @@ function chromeHarness() {
     alarms:{get:async()=>null,create:async()=>{},onAlarm:event()},
     bookmarks:{
       onCreated:event(),onMoved:event(),
+      getChildren:async id=>nodes.get(id).children,
       getTree:async()=>[{children:[nodes.get('1')]}],
       get:async id=>[nodes.get(id)],
       async create(item) {
@@ -148,12 +149,19 @@ test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:
   collect(payload.url+'#other',payload.title);
   await settle();
   assert.equal(state.status.message,'该链接已提交过，保留原记录');
+  const copies=url=>nodes.get(state.folderId).children.filter(row=>row.url===url).length;
+  assert.equal(copies(payload.url),1,'重复按键只应产生一个书签');
   await chrome.bookmarks.create({parentId:'1',url:'https://outside.test/',title:'普通书签'});
   await settle();
   assert.equal(db.prepare('SELECT count(*) AS n FROM collection_events').get().n,2);
 
   online=false;
   collect('https://queued.test/', '等待重发');
+  chrome.action.onClicked.fire({url:'https://queued.test/#again',title:'重新点击'});
+  collect('https://queued.test/', '等待重发');
+  await settle();
+  await message('retry');
+  assert.equal(copies('https://queued.test/'),1);
   await settle();
   assert.equal((await message('status')).pending,1);
   assert.equal((await message('status')).connected,false);
@@ -163,6 +171,11 @@ test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:
   chrome.alarms.onAlarm.fire({name:'toolstack-retry'});
   await settle();
   assert.equal((await message('status')).pending,0);
+  await message('retry');
+  assert.equal(copies('https://queued.test/'),1);
+  collect('https://queued.test/?p=2','等待重发');
+  await settle();
+  assert.equal(copies('https://queued.test/?p=2'),1);
   collect('https://sub.example.com/', '被拦截的书签');
   await settle();
   assert.equal(state.status.message,'该域名已被 Blocklist 拦截');

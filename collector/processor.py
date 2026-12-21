@@ -156,7 +156,7 @@ def process_one(queue, capture, analyze, load_taxonomy=None):
         raise
 
 
-def main(argv=None):
+def main(argv=None, stop=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--watch", action="store_true", help="持续处理共享队列，按间隔检查 GitHub Stars。")
     parser.add_argument("--stars-only", action="store_true", help="只检查 GitHub Stars，同步成功后退出。")
@@ -180,8 +180,10 @@ def main(argv=None):
                 raise QueueUnavailable("共享分类暂不可用。")
             return choices
 
+        reconnecting = False
         next_stars = 0
-        while True:
+        wait = stop.wait if stop else time.sleep
+        while not stop or not stop.is_set():
             try:
                 if args.watch and time.monotonic() >= next_stars:
                     next_stars = time.monotonic() + (60 if stars else 300)
@@ -190,18 +192,25 @@ def main(argv=None):
                         sync_stars(stars, queue, quiet=True)
                     else:
                         sync_overdue_stars(queue)
+                if stop and stop.is_set():
+                    break
                 result = process_one(queue, capture_isolated, model.analyze, taxonomy)
+                if reconnecting:
+                    print("共享队列已恢复。", file=sys.stderr)
+                    reconnecting = False
                 if not args.watch or result != "empty":
                     print_result(result)
                 if not args.watch:
                     return 0 if result in ("empty", "completed") else 1
                 if result == "empty":
-                    time.sleep(5)
+                    wait(5)
             except QueueUnavailable:
                 if not args.watch:
                     raise
+                reconnecting = True
                 print("共享队列暂不可用，30 秒后重连。", file=sys.stderr)
-                time.sleep(30)
+                wait(30)
+        return 0
     except KeyboardInterrupt:
         return 0
     except (QueueUnavailable, ValueError) as error:

@@ -6,6 +6,20 @@ const {DatabaseSync} = require('node:sqlite');
 const {createCatalogServer, seed} = require('./server.cjs');
 const {index, search} = require('./public/search.js');
 
+test('手动收藏仓库归入 GitHub，保留真实来源，网站和非仓库页面独立', () => {
+  const repo={url:'https://github.com/goking81/toolstack-web',fromStars:false,name:'ToolStack',purpose:'灵感资源',tags:[]};
+  const synced={...repo,url:'https://github.com/example/demo',fromStars:true};
+  const sites=['https://toolstack.learnbox.cc/','https://github.com/goking81','https://github.com/topics/tools',
+    'https://github.com/settings/profile','https://github.com.example.org/foo/bar'].map(url=>({...repo,url}));
+  const entries=index([repo,synced,...sites]);
+  assert.deepEqual(search(entries,{source:'stars',purpose:'灵感资源',query:'toolstack-web'}),[repo]);
+  assert.deepEqual(search(entries,{source:'stars'}),[repo,synced]);
+  assert.deepEqual(search(entries,{source:'sites'}),sites);
+  assert.equal(repo.fromStars,false);
+  assert.equal(search(entries).length,sites.length+2);
+  assert.equal(search(index([{...repo,url:repo.url+'/?tab=readme#top'}]),{source:'stars'}).length,1);
+});
+
 test('按域名和粘贴的网址查找网站收藏，保持 Stars 隔离', () => {
   const site={url:'https://www.caojuege.com/',tags:[]};
   const entries=index([site]);

@@ -48,7 +48,7 @@ async function loadCatalog() {
       }
       return {length:list.length, purposes:counts('purpose',catalog.purposes), forms:counts('form',catalog.forms)};
     }
-    groups = {all:summarize(index), sites:summarize(index.filter(e=>!e.r.fromStars)), stars:summarize(index.filter(e=>e.r.fromStars))};
+    groups = {all:summarize(index), sites:summarize(index.filter(e=>!e.project)), stars:summarize(index.filter(e=>e.project))};
     preview = catalog.preview;
     entries = index;
     catalogText = text;
@@ -120,7 +120,7 @@ function renderPage() {
   if (entries) updateResults();
 }
 function thumb(r) {
-  const kind = r.fromStars || /^https:\/\/github\.com\/[^/]+\/[^/?#]+\/?$/i.test(r.url) ? '项目预览' : '网站真实截图';
+  const kind = TS.isProject(r) ? '项目预览' : '网站真实截图';
   return r.screenshot
     ? `<div class="thumb"><img loading="lazy" decoding="async" src="${esc(r.screenshot)}" alt="${esc(r.name)} ${kind}"></div>`
     : `<div class="thumb" aria-label="${esc(r.name)} 预览待补"><span class="placeholder-symbol" aria-hidden="true">▧</span><small>预览图待补 · 素材占位</small></div>`;

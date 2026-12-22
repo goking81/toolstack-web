@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$OutputDirectory)
+param([Parameter(Mandatory)][string]$OutputDirectory, [switch]$ExtensionOnly)
 chcp 65001 > $null
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $ErrorActionPreference = 'Stop'
@@ -12,12 +12,14 @@ $files = @(
     'skills/toolstack-setup/SKILL.md','skills/toolstack-setup/agents/openai.yaml'
 )
 $folder = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
-$path = Join-Path $folder 'ToolStack-Windows.zip'
+$name = if ($ExtensionOnly) { 'ToolStack-Extension.zip' } else { 'ToolStack-Windows.zip' }
+$path = Join-Path $folder $name
 if ((Test-Path -LiteralPath $path) -or (Test-Path -LiteralPath "$path.sha256")) { throw '已有发行包，请另选空目录。' }
 $zip = [IO.Compression.ZipFile]::Open($path, 'Create')
 try {
     foreach ($file in $files) {
-        $entry = if ($file -eq 'Install.cmd') { $file } else { "collector/$file" }
+        if ($ExtensionOnly -and $file -notlike 'extension/*' -and $file -ne 'LICENSE.xiaoer') { continue }
+        $entry = if ($ExtensionOnly) { $file } elseif ($file -eq 'Install.cmd') { $file } else { "collector/$file" }
         $source = Join-Path $PSScriptRoot $file
         if ($file.EndsWith('.cmd')) {
             $stream = $zip.CreateEntry($entry).Open()
@@ -31,5 +33,5 @@ try {
     }
 } finally { $zip.Dispose() }
 $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath "$path.sha256" -Encoding UTF8 -Value "$hash  ToolStack-Windows.zip"
+Set-Content -LiteralPath "$path.sha256" -Encoding UTF8 -Value "$hash  $name"
 Write-Host "$path  $hash"

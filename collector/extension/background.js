@@ -44,7 +44,9 @@ async function folder() {
   // 仅在书签栏直属节点寻找目标文件夹，不遍历既有收藏。
   const [root] = await chrome.bookmarks.getTree();
   const bars = root.children.filter(item=>item.folderType==='bookmarks-bar' && !item.unmodifiable);
-  const bar = bars.find(item=>item.syncing) ?? bars[0];
+  // Chromium 132/133 不提供 folderType。只认旧版标准书签栏，不猜测其他目录。
+  const bar = bars.find(item=>item.syncing) ?? bars[0] ?? root.children.find(item=>
+    item.id==='1' && !item.folderType && !item.unmodifiable && !item.url);
   if (!bar) throw new Error('找不到可用的书签栏。');
   const existing = bar.children?.find(item=>item.title===inbox && !item.url && !item.unmodifiable);
   const result = existing ?? await chrome.bookmarks.create({parentId:bar.id,title:inbox});

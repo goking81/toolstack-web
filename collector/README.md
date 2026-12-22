@@ -15,7 +15,7 @@
 
 ## 第一步　运行向导
 
-1. 使用 Windows 10 或 11、较新版本的 Chrome 或 Edge（Chromium 134 及以上）。在[发行页](https://github.com/goking81/toolstack-web/releases/latest)选择 **ToolStack-Windows.zip**。不要下载 Source code。
+1. 使用 Windows 10 或 11、较新版本的 Chrome 或 Edge（扩展最低要求 Chromium 132，建议使用最新稳定版）。在[发行页](https://github.com/goking81/toolstack-web/releases/latest)选择 **ToolStack-Windows.zip**。不要下载 Source code。
 2. 右键压缩包选择「全部解压」，双击 **Install.cmd**。缺少 PowerShell 7 或 Python 时，按提示决定是否使用 WinGet 安装。手动安装建议选 [PowerShell 7](https://aka.ms/powershell) 和 [Python 3.12](https://www.python.org/downloads/windows/)。
 3. 输入模式编号，按回车。完整模式自动准备独立的 Python 环境、Playwright 和 Chromium。只在本机向导内填写你信任的 Qwen 兼容 HTTPS 接口和密钥。可以粘贴以 `/v1` 或 `/v1/models` 结尾的地址，向导优先推荐列表中的 Qwen 4，请核对模型名。调用成本取决于所用服务。
 
@@ -49,6 +49,15 @@
 第一次加载时，扩展会尝试自动配对并打开选项页。确认显示「本机采集器已连接」。若提示「快捷键未绑定」，点「设置快捷键」，给「收藏当前页面到 ToolStack 土司」指定组合键。同一台电脑的两个浏览器可分别加载同一个安装目录。只需要一个采集器进程。
 
 ![扩展设置展示本机连接、待发送数量与实际快捷键](https://raw.githubusercontent.com/goking81/toolstack-web/main/docs/images/extension.png)
+
+## 360 极速浏览器 X 兼容试用
+
+已在 Chrome for Testing 132 和 Chromium 151 验证，360 定制内核仍需实机确认。已能用 Chrome 收藏的电脑不用再装采集器。单独扩展包可用 `pwsh -File collector/package.ps1 -ExtensionOnly -OutputDirectory dist` 构建。
+
+1. 将 ToolStack-Extension.zip 全部解压到固定目录，保留文件夹。
+2. 在 360 打开 `chrome://extensions/`，选择「加载已解压的扩展程序」，选解压出来的 `extension` 文件夹。文件夹选择窗口只显示目录。
+3. 在扩展选项里选择「手动配对」，文件名填 `%LOCALAPPDATA%\ToolStack\Windows\collector.json`，打开后点「连接采集器」。只用这台电脑的配对文件。
+4. 打开普通网页，点击吐司图标验证。快捷键要在 360 单独检查。若仍提示版本 134，请确认加载的是新版解压目录。
 
 ## 第一次收藏
 

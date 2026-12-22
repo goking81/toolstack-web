@@ -48,6 +48,29 @@ function chromeHarness() {
   return {chrome,state,nodes};
 }
 
+test('旧内核书签栏兼容及新版同步栏优先级', async()=>{
+  const {chrome,state,nodes}=chromeHarness();
+  const bar=nodes.get('1');
+  delete bar.folderType;
+  const context=vm.createContext({chrome,URL,AbortSignal});
+  vm.runInContext(readFileSync(join(__dirname,'extension','background.js'),'utf8'),context);
+  const folder=()=>vm.runInContext('folder()',context);
+  const first=await folder();
+  assert.equal(first.parentId,'1');
+  delete state.folderId;
+  assert.equal((await folder()).id,first.id);
+  assert.equal(bar.children.length,1);
+  delete state.folderId;
+  bar.unmodifiable='managed';
+  await assert.rejects(folder(),/书签栏/);
+  delete bar.unmodifiable;
+  bar.folderType='bookmarks-bar';
+  const cloud={id:'8',folderType:'bookmarks-bar',syncing:true,children:[]};
+  nodes.set('8',cloud);
+  chrome.bookmarks.getTree=async()=>[{children:[bar,cloud]}];
+  assert.equal((await folder()).parentId,'8');
+});
+
 test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:30_000}, async t => {
   const testDir=mkdtempSync(join(tmpdir(),'toolstack-capture-'));
   const dbPath=join(testDir,'catalog.sqlite');

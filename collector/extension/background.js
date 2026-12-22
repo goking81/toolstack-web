@@ -53,19 +53,24 @@ async function folder() {
   await chrome.storage.local.set({folderId:result.id});
   return result;
 }
+class PairError extends Error {}
 async function send(path, token, body) {
   const response = await fetch(receiver + path,{
     method:'POST', redirect:'error', credentials:'omit',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
     body:JSON.stringify(body), signal:AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new Error('本机采集器无法接收。');
+  if (response.status===401) throw new PairError('401 · 配对文件不匹配，请选择这台电脑安装目录中的 collector.json。');
+  if (response.status===403) throw new PairError('403 · 采集器拒绝了扩展来源，请核对扩展 ID。');
+  if (!response.ok) throw new PairError('本机采集器返回 HTTP '+response.status+'。');
   return response.json();
 }
 async function pair(key) {
-  if (!keyFormat.test(key ?? '') || (await send('/pair',key,{})).ok !== true) throw new Error('配对失败。');
-  await folder();
+  if (!keyFormat.test(key ?? '')) throw new PairError('文件中没有有效配对码，请选择本机 collector.json。');
+  if ((await send('/pair',key,{})).ok !== true) throw new PairError('7331 端口未返回有效的配对结果。');
   await chrome.storage.local.set({pairingKey:key});
+  // 浏览器的书签接口异常不应阻断已经验证的连接。
+  try { await folder(); } catch { await chrome.storage.local.remove('folderId'); }
   await report('采集器已连接。','');
 }
 async function autoPair() {
@@ -108,12 +113,18 @@ async function collect(tab) {
   }
   const url = urlFor(tab?.url);
   if (!url) return report('此页面不能加入土司收藏夹。','!');
-  const target = await folder();
-  // 只核对土司目录的直属书签。再次收藏沿用原书签和待传键，仍允许补交。
-  const existing = (await chrome.bookmarks.getChildren(target.id)).find(item=>item.url && urlFor(item.url)===url);
-  if (existing) return queue(existing.id,existing);
-  await chrome.bookmarks.create({parentId:target.id,title:String(tab.title || url).slice(0,100),url});
-  // 新书签由 onCreated 统一交付。
+  const title=String(tab.title || url).slice(0,100);
+  try {
+    const target = await folder();
+    const existing = (await chrome.bookmarks.getChildren(target.id)).find(item=>item.url && urlFor(item.url)===url);
+    if (existing) return queue(existing.id,existing);
+    await chrome.bookmarks.create({parentId:target.id,title,url});
+  } catch {
+    // 无法识别书签栏时，只发送用户主动点击或按快捷键选择的页面。
+    await chrome.storage.local.remove('folderId');
+    await chrome.storage.local.set({[pendingPrefix+'direct:'+url]:{url,title}});
+    await drain();
+  }
 }
 async function schedule() {
   if (!await chrome.alarms.get(wakeup)) await chrome.alarms.create(wakeup,{periodInMinutes:1});
@@ -131,6 +142,9 @@ chrome.bookmarks.onMoved.addListener((id, moved)=>run(async()=>{
 chrome.commands.onCommand.addListener((name,tab)=>{ if(name==='collect') run(()=>collect(tab)); });
 chrome.action.onClicked.addListener(tab=>run(()=>collect(tab)));
 chrome.alarms.onAlarm.addListener(alarm=>{ if(alarm.name===wakeup) run(drain); });
+function pairMessage(e) {
+  return e instanceof PairError ? e.message : '连接未完成，请在本浏览器打开 http://127.0.0.1:7331/health 检查采集器及扩展访问权限。';
+}
 function connect(info) {
   run(async()=>{
     await schedule();
@@ -149,13 +163,13 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     if (message.action!=='status') await drain();
     else await autoPair();
     const stored=await chrome.storage.local.get(null);
-    let connected=false;
-    if (stored.pairingKey) {
+    let connected=message.action==='pair', error='';
+    if (!connected && stored.pairingKey) {
       try { connected=(await send('/pair',stored.pairingKey,{})).ok===true; }
-      catch { /* 已配对时离线也保留待传数量。 */ }
+      catch (e) { error=pairMessage(e); }
     }
-    return {connected,message:stored.status?.message,pending:Object.keys(stored).filter(key=>key.startsWith(pendingPrefix)).length,
+    return {connected,error,direct:!stored.folderId,message:stored.status?.message,pending:Object.keys(stored).filter(key=>key.startsWith(pendingPrefix)).length,
       paired:!!stored.pairingKey};
-  }).then(reply,()=>reply({error:'无法连接本机采集器，请检查采集器已启动且选择了正确的配对文件。'}));
+  }).then(reply,e=>reply({error:pairMessage(e)}));
   return true;
 });

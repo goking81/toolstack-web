@@ -8,10 +8,10 @@ async function request(action,key) {
   $('#retry').disabled=$('#pair').disabled=true;
   try {
     const value=await chrome.runtime.sendMessage({action,key});
-    if (value.error) { display(false,value.error); return; }
+    if (value.error) { display(false,value.error); $('#hint').textContent='请确认本机采集器正在运行，并允许此扩展访问 127.0.0.1。'; return; }
     display(value.connected,value.connected?'本机采集器已连接':value.paired?'已配对，采集器未连接':'等待连接本机采集器');
     $('#pending').textContent='待发送 '+value.pending+' 项';
-    $('#hint').textContent=value.connected?'打开想收藏的网页，点击工具栏的吐司图标。':
+    $('#hint').textContent=value.connected?(value.direct?'书签栏不可用。请用快捷键或吐司图标直接提交，不会写入浏览器书签。':'打开想收藏的网页，点击工具栏的吐司图标。'):
       '请双击安装目录里的 start.cmd，确认系统托盘出现吐司图标，再点击「重新连接并发送」。';
     $('#last').textContent=value.message && value.message!=='采集器已连接。'?'上次操作 · '+value.message:'';
     if (value.connected && action==='pair') $('details').open=false;

@@ -71,6 +71,33 @@ test('旧内核书签栏兼容及新版同步栏优先级', async()=>{
   assert.equal((await folder()).parentId,'8');
 });
 
+test('书签接口不可用时独立配对、诊断与断线直传',async()=>{
+  const {chrome,state}=chromeHarness();
+  chrome.bookmarks.getTree=async()=>{ throw new Error('书签不可用'); };
+  let status=403;
+  const fetch=async()=>Response.json({ok:true,status:'queued'},{status});
+  const context=vm.createContext({chrome,fetch,URL,AbortSignal});
+  vm.runInContext(readFileSync(join(__dirname,'extension','background.js'),'utf8'),context);
+  const pair=()=>new Promise(resolve=>chrome.runtime.onMessage.fire({action:'pair',key:'b'.repeat(64)},
+    {url:chrome.runtime.getURL('options.html')},resolve));
+  assert.match((await pair()).error,/403/);
+  status=401;
+  assert.match((await pair()).error,/401/);
+  assert.equal(state.pairingKey,undefined);
+  status=200;
+  const result=await pair();
+  assert.ok(result.connected && result.direct);
+  status=503;
+  chrome.action.onClicked.fire({url:'https://demo.test/'});
+  chrome.commands.onCommand.fire('collect',{url:'https://demo.test/#section'});
+  await vm.runInContext('job',context);
+  assert.equal(Object.keys(state).filter(k=>k.startsWith('pending:')).length,1);
+  status=200;
+  chrome.alarms.onAlarm.fire({name:'toolstack-retry'});
+  await vm.runInContext('job',context);
+  assert.equal(Object.keys(state).filter(k=>k.startsWith('pending:')).length,0);
+});
+
 test('Windows 收藏入口、本机权限、重发与网站可见性', {timeout:30_000}, async t => {
   const testDir=mkdtempSync(join(tmpdir(),'toolstack-capture-'));
   const dbPath=join(testDir,'catalog.sqlite');
